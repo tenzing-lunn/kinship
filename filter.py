@@ -44,7 +44,8 @@ def text_problem(text):
     if len(SPEAKER.findall(text)) >= 2:
         return "dialogue: speaker turns"
     letters = [ch for ch in text if ch.isalpha()]
-    if sum(ord(ch) > 0x24F for ch in letters) > 0.2 * len(letters):
+    # An English quote with the Greek or Russian in brackets after it is still English.
+    if sum(ord(ch) > 0x24F for ch in letters) > 0.2 * len(letters) and len(ENGLISH.intersection(words)) < 3:
         return "non-English: other script"
     if (sum(w in FOREIGN for w in words) > sum(w in ENGLISH for w in words)
             or len(words) >= 6 and not any(w in MORE_ENGLISH for w in words)):
@@ -85,7 +86,11 @@ def main():
         from '{ROOT}/data/pages.parquet'""")
     db.execute(f"""
         create table lib as
-        select row_number() over () as n, l.id, l.source, l.title, coalesce(s.fixed_text, l.text) as text, l.tags[1] as section, s.source_line, l.url,
+        select row_number() over () as n, l.id, l.source,
+               case when l.source = 'wikiquote' then l.title  -- the library cut BookSum titles at the first "."
+                    when l.title = 'Dr' then 'Dr. Jekyll and Mr. Hyde'
+                    when l.title = 'Mrs' then 'Mrs. Warren''s Profession' else l.title end as title,
+               coalesce(s.fixed_text, l.text) as text, l.tags[1] as section, s.source_line, l.url,
                coalesce(p.person, false) as person, coalesce(p.day, false) as day, coalesce(p.name_index, false) as name_index,
                case when l.source = 'booksum' then 'summary' when p.person and l.title not like 'Quotes about %' then 'person'
                     when p.work then 'work' else 'topic' end as kind,
