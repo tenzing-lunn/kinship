@@ -1,0 +1,32 @@
+# kinship (working name)
+
+Type a thought. See who was there before you.
+
+The thesis comes from James Baldwin: people read and find out that their suffering is not theirs alone. This widens it to everything you think, feel or make.
+
+## Three modes
+1. **Not alone**: who thought or felt this before, with the exact words and the source.
+2. **Divergent**: how close the nearest people get, and where you split from them.
+3. **Arsenal**: who backs your point, who argues best against it, what to read next.
+
+Longer term: a personal inspiration library built on Tenzing's own picks, and a model that learns taste from them.
+
+## Milestone 1: does "not alone" work?
+A command-line search over quotes and book summaries. Nothing else: no UI, no accounts, no modes 2 or 3.
+
+- Input: a thought in plain words. Output: the top 10 matches with text, person or work, and link.
+- Test set: 20 real thoughts written by Tenzing, in `eval/thoughts.txt`. Not generated ones.
+- Compare embedding search with plain keyword search (BM25) on the same 20.
+- **Pass:** Tenzing marks at least one of the top 5 as "yes, that's it" for 12 of 20 (a starting bar, his to change).
+- **Fail:** look at why (bad quotes, bad matching, missing sources) before adding data or features.
+
+## Data
+Read-only from `../design-library/index/library.parquet` (columns are in that folder's README). Never copy it into git.
+
+- `wikiquote`: 825,394 extracted lines. Noisy: includes film and TV dialogue, some non-English text, and `creator` is the page title, which can be a work or a topic instead of a person.
+- `booksum`: 12,515 section summaries, mostly of classic literature. Good for "not alone", weak for "arsenal". The text belongs to the study-guide sites: personal use only, never publish it.
+
+## Limits
+- Similarity is not agreement. Embeddings put "I love solitude" near "I hate solitude", so modes 2 and 3 need a separate step that judges the relationship.
+- "Divergent" can only mean "nothing in this library is close". It never proves originality.
+- The machine is an M2 with 8 GB of memory and about 6 GB of free disk (2026-12-22). Use a small local embedding model, work in batches, and start with a filtered subset. Ask before any download over 1 GB.
