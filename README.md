@@ -30,3 +30,11 @@ Read-only from `../design-library/index/library.parquet` (columns are in that fo
 - Similarity is not agreement. Embeddings put "I love solitude" near "I hate solitude", so modes 2 and 3 need a separate step that judges the relationship.
 - "Divergent" can only mean "nothing in this library is close". It never proves originality.
 - The machine is an M2 with 8 GB of memory and about 6 GB of free disk (2026-12-22). Use a small local embedding model, work in batches, and start with a filtered subset. Ask before any download over 1 GB.
+
+## Run
+```bash
+uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python scan_pages.py       # once: page categories and source lines from the raw dump
+.venv/bin/python filter.py           # writes data/rows.parquet and data/dropped.parquet
+.venv/bin/python sample.py 20        # read random kept rows; add "dropped" for the rejects
+```
