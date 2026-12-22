@@ -37,4 +37,7 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requi
 .venv/bin/python scan_pages.py       # once: page categories and source lines from the raw dump
 .venv/bin/python filter.py           # writes data/rows.parquet and data/dropped.parquet
 .venv/bin/python sample.py 20        # read random kept rows; add "dropped" for the rejects
+.venv/bin/python index.py            # both search indexes, about 10-15 min; add 50000 for a quick subset
+.venv/bin/python test_search.py      # check both searches against slow, obvious versions
+.venv/bin/python search.py "your thought"
 ```

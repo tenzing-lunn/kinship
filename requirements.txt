@@ -1,2 +1,7 @@
 duckdb
+numpy
+onnxruntime
 pyarrow
+tokenizers<1
+torch
+transformers
