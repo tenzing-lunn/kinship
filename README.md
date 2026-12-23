@@ -8,7 +8,9 @@ The thesis comes from James Baldwin: people read and find out that their sufferi
 
 A result has to do two things:
 1. **Resonate:** the quote says what you are thinking or feeling.
-2. **Help:** if you went on to read the book it comes from, it would improve your outcome.
+2. **Help:** if you went on to read what it comes from, it would improve your outcome. That can be a book, article, newspaper piece, essay or anything else of literary substance and good quality.
+
+Open question: how to measure quality. A cited source is a first idea, but it shows where a quote came from, not that the writing is good.
 
 ## Three modes
 1. **Not alone**: who thought or felt this before, with the exact words and the source.
