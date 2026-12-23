@@ -4,6 +4,12 @@ Type a thought. See who was there before you.
 
 The thesis comes from James Baldwin: people read and find out that their suffering is not theirs alone. This widens it to everything you think, feel or make.
 
+**"We are building a divergent search engine."** (Tenzing, 2026-12-23)
+
+A result has to do two things:
+1. **Resonate:** the quote says what you are thinking or feeling.
+2. **Help:** if you went on to read the book it comes from, it would improve your outcome.
+
 ## Three modes
 1. **Not alone**: who thought or felt this before, with the exact words and the source.
 2. **Divergent**: how close the nearest people get, and where you split from them.
