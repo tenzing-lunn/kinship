@@ -40,4 +40,5 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requi
 .venv/bin/python index.py            # both search indexes, about 10-15 min; add 50000 for a quick subset
 .venv/bin/python test_search.py      # check both searches against slow, obvious versions
 .venv/bin/python search.py "your thought"
+.venv/bin/python score.py            # judge each method's top 5, blind; q stops, run again to continue
 ```
