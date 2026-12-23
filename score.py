@@ -36,16 +36,25 @@ def judge(found, answers, file):
         rows = {r["text"]: r for rs in methods.values() for r in rs}  # a row both methods found is asked once
         todo = [r for text, r in rows.items() if (thought, text) not in answers]
         random.shuffle(todo)
+        if not todo:
+            continue
+        print(f"\n{'=' * 80}\nThought {n} of {len(found)}: {thought}\n")
         for i, row in enumerate(todo, 1):
-            print(f"\n{'=' * 80}\nThought {n} of {len(found)}: {thought}\n({i} of {len(todo)})\n")
-            print(textwrap.fill(row["text"], 80), f"\n\n  {describe(row)}\n  {row['url'] or 'no link'}\n")
-            while (key := input('"Yes, that\'s it"? [y/n, q to stop] ').strip().lower()) not in ("y", "n", "q"):
-                pass
-            if key == "q":
+            print(textwrap.fill(f"{i}. {row['text']}", 80, subsequent_indent="   "))
+            print(f"   -- {describe(row)}\n")
+        while True:
+            typed = input(f'"{thought}"\nWhich are "yes, that\'s it"? Numbers like 2 5, Enter for none, q to stop: ').strip().lower()
+            if typed == "q":
                 return
-            answers[thought, row["text"]] = key == "y"
-            with file.open("a") as f:
-                f.write(json.dumps({"thought": thought, "text": row["text"], "id": row["id"], "yes": key == "y"}) + "\n")
+            picks = typed.replace(",", " ").split()
+            if all(p.isdecimal() and 1 <= int(p) <= len(todo) for p in picks):
+                break
+            print(f"Just numbers from 1 to {len(todo)}.")
+        with file.open("a") as f:
+            for i, row in enumerate(todo, 1):
+                yes = str(i) in picks
+                answers[thought, row["text"]] = yes
+                f.write(json.dumps({"thought": thought, "text": row["text"], "id": row["id"], "yes": yes}) + "\n")
 
 
 def report(found, answers):
