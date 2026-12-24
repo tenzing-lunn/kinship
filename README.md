@@ -27,6 +27,7 @@ A command-line search over quotes and book summaries. Nothing else: no UI, no ac
 - Compare embedding search with plain keyword search (BM25) on the same 20.
 - **Pass:** Tenzing marks at least one of the top 5 as "yes, that's it" for 12 of 20 (a starting bar, his to change).
 - **Fail:** look at why (bad quotes, bad matching, missing sources) before adding data or features.
+- **Result (2026-12-24): provisional pass for embeddings, 15 of 20** (14 without one "kinda"). Not a blind result: Claude graded all 187 quotes, then Tenzing said yes or no to 18 picks (19 quotes). BM25: 5 confirmed, and at most 10 even by Claude's grades.
 
 ## Data
 Read-only from `../design-library/index/library.parquet` (columns are in that folder's README). Never copy it into git.
