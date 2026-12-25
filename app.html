@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kinship</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='5' fill='%2316191d'/><circle cx='5' cy='16' r='3' fill='%230f5a3e'/><circle cx='27' cy='16' r='3' fill='%23a8261c'/><circle cx='16' cy='28' r='3' fill='%23253fae'/></svg>">
+<style>
+/* You speak in Avenir. Everyone else speaks in Iowan, each job in its own ink. */
+:root {
+  --ground: #e8edef; --sheet: #f7f9fa; --ink: #16191d; --quiet: #4d565e; --rule: #c3cdd2;
+  --with: #0f5a3e; --against: #a8261c; --elsewhere: #253fae; --closest: #16191d;
+  --you: "Avenir Next", Avenir, sans-serif; --them: "Iowan Old Style", Charter, Georgia, serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--ground); color: var(--ink); font: 500 16px/1.5 var(--you); accent-color: var(--ink); scrollbar-color: #9eabb2 transparent; }
+::selection { background: var(--ink); color: var(--sheet); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
+button, input, textarea { font: inherit; color: inherit; caret-color: var(--against); }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+a, .link { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
+a:hover, .link:hover { text-decoration-color: currentColor; }
+header { display: flex; gap: 28px; align-items: baseline; padding: 22px clamp(20px, 4vw, 56px); }
+header a { text-decoration: none; }
+header a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+header .name { font-weight: 700; margin-right: auto; }
+main { padding: 0 clamp(20px, 4vw, 56px) 96px; }
+.quiet { color: var(--quiet); font-size: 14px; }
+
+/* A new thought */
+.ask { max-width: 860px; margin: clamp(32px, 11vh, 120px) auto 0; }
+.ask textarea { width: 100%; resize: none; border: 0; border-bottom: 2px solid var(--ink); background: none; padding: 0 0 14px; outline: none; font-weight: 600; font-size: clamp(28px, 4.4vw, 48px); line-height: 1.18; letter-spacing: -.02em; field-sizing: content; min-height: 1.5em; }
+.ask textarea::placeholder { color: #5f6a72; }
+.ask div { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 16px; }
+.solid { background: var(--ink); color: var(--sheet); padding: 9px 18px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+.solid:hover { background: #343b43; }
+.solid:disabled { opacity: .55; cursor: default; }
+.past { max-width: 860px; margin: 72px auto 0; }
+.past h2 { font-size: 16px; margin-bottom: 6px; }
+.past ol { list-style: none; padding: 0; }
+.past li a { display: flex; justify-content: space-between; gap: 24px; padding: 11px 0; border-bottom: 1px solid var(--rule); text-decoration: none; }
+.past li a:hover { border-color: var(--ink); }
+.past time { flex: none; }
+
+/* The thought in the middle, the voices around it, like a book with its commentary */
+.gloss { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: clamp(28px, 4vw, 64px); max-width: 1360px; margin: clamp(16px, 5vh, 56px) auto 0; }
+.gloss > h1 { grid-area: 1 / 2; font-weight: 600; font-size: clamp(26px, 2.9vw, 42px); line-height: 1.14; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; background: var(--sheet); border-radius: 4px; padding: 32px 30px 36px; box-shadow: 0 14px 34px -20px #16191d59; }
+.voice { color: var(--c); min-width: 0; }
+.voice.with { --c: var(--with); grid-area: 1 / 1 / 3 / 2; }
+.voice.against { --c: var(--against); grid-area: 1 / 3 / 3 / 4; }
+.voice.elsewhere, .voice.closest { grid-area: 2 / 2; margin-top: 44px; }
+.voice.elsewhere { --c: var(--elsewhere); } .voice.closest { --c: var(--closest); }
+.voice h2 { font-size: 16px; font-weight: 700; }
+.voice .claim { font-size: 14px; margin-top: 2px; }
+blockquote { font: 400 20px/1.46 var(--them); margin-top: 12px; overflow-wrap: anywhere; hanging-punctuation: first; }
+blockquote.long { font-size: 17px; line-height: 1.5; }
+.source { font-size: 14px; margin-top: 12px; overflow-wrap: anywhere; }
+.arrive blockquote { animation: ink 900ms cubic-bezier(.16, 1, .3, 1); }
+@keyframes ink { from { clip-path: inset(0 0 100% 0); filter: blur(5px); } to { clip-path: inset(0 0 -10% 0); filter: blur(0); } }
+.waiting p { font: italic 400 19px/1.45 var(--them); margin-top: 12px; animation: breathe 2.4s ease-in-out infinite alternate; }
+@keyframes breathe { to { opacity: .62; } }
+.none { margin-top: 12px; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 18px; font-size: 14px; }
+.acts button { font-weight: 600; }
+.pill { border: 1.5px solid currentColor; border-radius: 999px; padding: 5px 15px; }
+.pill:hover, .pill[aria-pressed=true] { background: var(--c, var(--ink)); color: var(--sheet); border-color: var(--c, var(--ink)); }
+.small { padding: 3px 11px; }
+.did { display: flex; gap: 8px; align-items: center; }
+
+form.keep { margin-top: 18px; background: var(--sheet); color: var(--ink); border-radius: 4px; padding: 18px; display: grid; gap: 14px; }
+form.keep label { display: grid; gap: 5px; font-weight: 600; font-size: 14px; }
+form.keep textarea, form.keep input { width: 100%; border: 1px solid #87939a; border-radius: 4px; background: #fff; padding: 9px 11px; font-weight: 500; font-size: 16px; resize: vertical; }
+.yours { margin-top: 18px; color: var(--ink); }
+.yours p { font-weight: 600; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; white-space: pre-wrap; }
+.note { max-width: 640px; margin: 40px auto 0; background: var(--sheet); border-radius: 4px; padding: 18px 20px; }
+.again { text-align: center; margin-top: 72px; }
+
+/* Boards */
+.boards { max-width: 1100px; margin: 24px auto 0; }
+.boards > a { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 8px 40px; align-items: baseline; padding: 24px 0; border-bottom: 1px solid var(--rule); text-decoration: none; }
+.boards > a:hover { border-color: var(--ink); }
+.boards h2, .board h1 { font-weight: 600; font-size: clamp(26px, 3.6vw, 44px); line-height: 1.12; letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance; }
+.board { max-width: 1360px; margin: 24px auto 0; }
+.wall { columns: 3 320px; column-gap: 24px; margin-top: 36px; }
+.piece { break-inside: avoid; background: var(--sheet); border-radius: 4px; padding: 24px; margin-bottom: 24px; box-shadow: 0 10px 26px -20px #16191d59; }
+.piece .line { font-weight: 600; font-size: 24px; line-height: 1.24; letter-spacing: -.01em; overflow-wrap: anywhere; white-space: pre-wrap; }
+.piece .voice { grid-area: auto; margin-top: 18px; }
+.piece blockquote { font-size: 17px; }
+.piece .from { margin-top: 14px; }
+.empty { max-width: 560px; margin: 12vh auto 0; font-size: 20px; }
+.empty a { font-weight: 600; }
+
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--sheet); padding: 11px 20px; border-radius: 999px; display: flex; gap: 16px; max-width: calc(100vw - 32px); }
+#toast:empty { display: none; }
+#toast button { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 900px) {
+  .gloss { display: block; } .gloss > * + * { margin-top: 44px !important; }
+  .boards > a { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<header><a class="name" href="#/">Kinship</a><a href="#/">New thought</a><a href="#/boards">Boards</a></header>
+<main id="main"></main>
+<datalist id="boards"></datalist>
+<div id="toast" role="status"></div>
+<script>
+const main = document.getElementById('main'), toast = document.getElementById('toast')
+const TITLE = {with: 'With you', against: 'Against you', elsewhere: 'Somewhere else', closest: 'The closest quote'}
+const LOOKING = {with: 'Looking for someone who shares it', against: 'Looking for someone who’d fight it', elsewhere: 'Looking for somewhere you haven’t been'}
+const NONE = {with: 'Nobody in the library says quite this.', against: 'Nobody in the library argues with this.', elsewhere: 'Found nowhere worth sending you.'}
+let visit = 0, lastBoard = ''
+
+// Builds an element. Text is always set as text, never as HTML.
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag)
+  for (const [key, value] of Object.entries(props)) key in node && key !== 'list' ? node[key] = value : node.setAttribute(key, value)
+  node.append(...children.flat().filter(c => c != null && c !== false))
+  return node
+}
+async function api(path, body) {
+  let reply
+  try {
+    reply = await fetch('/api/' + path, body && {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+  } catch { throw Error('Kinship isn’t running. Open Kinship.command again.') }
+  const answer = await reply.json()
+  if (!reply.ok) throw Error(answer.error)
+  return answer
+}
+let hide
+function say(message, action, undo) {
+  clearTimeout(hide)
+  toast.replaceChildren(message, ...(action ? [el('button', {textContent: action, onclick: () => { toast.replaceChildren(); undo() }})] : []))
+  hide = setTimeout(() => toast.replaceChildren(), 7000)
+}
+const attempt = work => work().catch(error => say(error.message))
+const day = at => new Date(at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'})
+const boardLink = name => '#/board/' + encodeURIComponent(name)
+
+function keepForm(start, submit, cancel) {
+  const line = el('textarea', {rows: 3, required: true, value: start.line || ''})
+  const board = el('input', {list: 'boards', required: true, value: start.board || lastBoard, autocomplete: 'off'})
+  const form = el('form', {className: 'keep'},
+    el('label', {}, 'Why keep it? In your own words', line),
+    el('label', {}, 'Board: what are you working out?', board),
+    el('div', {className: 'acts'}, el('button', {className: 'solid', textContent: 'Keep it'}), el('button', {type: 'button', textContent: 'Cancel', onclick: cancel})))
+  form.onsubmit = event => { event.preventDefault(); attempt(async () => { await submit({line: line.value, board: board.value}); lastBoard = board.value.trim(); loadBoards() }) }
+  setTimeout(() => line.focus())
+  return form
+}
+const quote = r => [el('blockquote', {className: r.text.length > 420 ? 'long' : '', textContent: r.text}),
+  el('p', {className: 'source'}, r.url ? el('a', {href: r.url, target: '_blank', rel: 'noreferrer', textContent: r.who}) : r.who)]
+
+async function loadBoards() {
+  const home = await api('home')
+  document.getElementById('boards').replaceChildren(...home.boards.map(b => el('option', {value: b.board})))
+  return home
+}
+
+async function homePage() {
+  const box = el('textarea', {rows: 1, placeholder: 'What’s on your mind?', ariaLabel: 'Your thought'})
+  const button = el('button', {className: 'solid', textContent: 'Find company'})
+  const form = el('form', {className: 'ask'}, box, el('div', {}, el('span', {className: 'quiet', textContent: 'A full sentence works better than a topic.'}), button))
+  form.onsubmit = event => {
+    event.preventDefault()
+    if (!box.value.trim() || button.disabled) return
+    button.disabled = true
+    attempt(async () => { location.hash = '#/thought/' + (await api('ask', {thought: box.value})).id }).finally(() => button.disabled = false)
+  }
+  box.onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit() } }
+  const past = el('section', {className: 'past'})
+  main.replaceChildren(form, past)
+  box.focus()
+  const {thoughts} = await loadBoards()
+  if (thoughts.length) past.append(el('h2', {textContent: 'Earlier thoughts'}), el('ol', {}, thoughts.map(t =>
+    el('li', {}, el('a', {href: '#/thought/' + t.id}, el('span', {textContent: t.text}), el('time', {className: 'quiet', textContent: day(t.at)}))))))
+}
+
+function fillVoice(slot, r, kept) {
+  slot.replaceChildren(el('h2', {textContent: TITLE[r.job]}))
+  if (r.claim) slot.append(el('p', {className: 'claim', textContent: `If you believe: ${r.claim}`}))
+  if (!r.text) return slot.append(el('p', {className: 'none', textContent: r.job === 'against' && !r.claim ? 'There’s no claim in this to argue with. Try saying what you believe.' : NONE[r.job]}))
+  slot.append(...quote(r))
+  // Only the two buttons change: redrawing the whole slot could close a form that is being typed in.
+  const verdict = answer => el('button', {className: 'pill small', textContent: answer === 'yes' ? 'Yes' : 'No', ariaPressed: String(r.verdict === answer), onclick: event => attempt(async () => {
+    const next = r.verdict === answer ? null : answer, pair = event.target.parentNode.querySelectorAll('button')
+    await api('verdict', {result: r.id, verdict: next})
+    r.verdict = next
+    pair.forEach((button, i) => button.ariaPressed = String(next === ['yes', 'no'][i])) })})
+  const did = r.job !== 'closest' && el('span', {className: 'did'}, 'Did its job?', verdict('yes'), verdict('no'))
+  if (kept) return slot.append(el('div', {className: 'yours'}, el('p', {textContent: kept.line}),
+    el('p', {className: 'source', style: 'font-size:14px;font-weight:500'}, 'Kept on ', el('a', {href: boardLink(kept.board), textContent: kept.board}))), el('div', {className: 'acts'}, did))
+  const acts = el('div', {className: 'acts'}, el('button', {className: 'pill', textContent: 'Keep', onclick: () =>
+    acts.replaceWith(keepForm({}, async values => {
+      const {id} = await api('keep', {result: r.id, ...values})
+      fillVoice(slot, r, {id, ...values, board: values.board.trim().replace(/\s+/g, ' ')})
+    }, () => fillVoice(slot, r, kept)))}), did)
+  slot.append(acts)
+}
+
+async function thoughtPage(id, mine) {
+  let slots, page
+  for (let first = true; ; first = false) {
+    const t = await api('thought/' + id)
+    if (visit !== mine) return
+    if (first) {
+      page = el('article', {className: 'gloss'}, el('h1', {textContent: t.text}))
+      slots = Object.fromEntries(Object.keys(LOOKING).map(job => [job, el('section', {className: `voice ${job} waiting`}, el('h2', {textContent: TITLE[job]}), el('p', {textContent: LOOKING[job]}))]))
+      page.append(...Object.values(slots))
+      main.replaceChildren(page)
+      window.scrollTo(0, 0)
+    }
+    for (const r of t.results) {
+      if (!slots[r.job]) page.append(slots[r.job] = el('section', {className: `voice ${r.job} waiting`}))
+      const slot = slots[r.job]
+      if (!slot.classList.contains('waiting')) continue
+      slot.classList.remove('waiting')
+      if (!first) slot.classList.add('arrive')
+      fillVoice(slot, r, t.kept.find(k => k.result === r.id))
+    }
+    if (!t.running) {
+      for (const slot of Object.values(slots)) if (slot.classList.contains('waiting')) slot.remove()
+      if (t.error || t.results.length < 3) main.append(el('div', {className: 'note'},
+        el('p', {textContent: t.error ? 'Couldn’t reach Claude, which picks the quotes. Check that you’re online and signed in (ant auth login), then try again.' : 'This search was cut off before it finished.'}),
+        t.error && el('p', {className: 'quiet', textContent: t.error}),
+        el('div', {className: 'acts'}, el('button', {className: 'solid', textContent: 'Try again', onclick: () => attempt(async () => { location.hash = '#/thought/' + (await api('ask', {thought: t.text})).id })}))))
+      main.append(el('p', {className: 'again'}, el('a', {href: '#/', textContent: 'Another thought'})))
+      return
+    }
+    await new Promise(done => setTimeout(done, 1000))
+    if (visit !== mine) return
+  }
+}
+
+async function boardsPage(mine) {
+  const {boards} = await loadBoards()
+  if (visit !== mine) return
+  main.replaceChildren(boards.length ? el('div', {className: 'boards'}, boards.map(b => el('a', {href: boardLink(b.board)},
+    el('h2', {textContent: b.board}), el('div', {}, el('p', {textContent: b.line}), el('p', {className: 'quiet', textContent: `${b.count} kept, last on ${day(b.at)}`})))))
+    : el('p', {className: 'empty'}, 'No boards yet. ', el('a', {href: '#/', textContent: 'Bring a thought'}), ', keep a quote that changes something, and say why. That starts one.'))
+}
+
+async function boardPage(name, mine) {
+  const pieces = await api('board/' + encodeURIComponent(name))
+  if (visit !== mine) return
+  if (!pieces.length) return main.replaceChildren(el('p', {className: 'empty'}, 'Nothing on this board. ', el('a', {href: '#/boards', textContent: 'All boards'})))
+  const again = () => { visit === mine && boardPage(name, mine) }
+  const piece = k => {
+    const card = el('article', {className: 'piece'})
+    const draw = () => card.replaceChildren(el('p', {className: 'line', textContent: k.line}),
+      el('div', {className: `voice ${k.job}`}, el('h2', {textContent: TITLE[k.job]}), ...quote(k)),
+      el('p', {className: 'quiet from'}, 'You were thinking: ', el('a', {href: '#/thought/' + k.thought, textContent: k.thought_text})),
+      el('div', {className: 'acts'},
+        el('button', {className: 'link', textContent: 'Edit', onclick: () => card.replaceChildren(keepForm(k, async values => { await api('keep', {id: k.id, ...values}); again() }, draw))}),
+        el('button', {className: 'link', textContent: 'Take off board', onclick: () => attempt(async () => {
+          await api('remove', {id: k.id, removed: true}); again()
+          say('Taken off the board.', 'Undo', () => attempt(async () => { await api('remove', {id: k.id, removed: false}); again() })) })})))
+    draw()
+    return card
+  }
+  main.replaceChildren(el('div', {className: 'board'}, el('h1', {textContent: name}), el('div', {className: 'wall'}, pieces.map(piece))))
+}
+
+function go() {
+  const mine = ++visit, [, page, rest] = location.hash.match(/^#\/([a-z]*)\/?(.*)$/) || []
+  for (const a of document.querySelectorAll('header a:not(.name)')) a.toggleAttribute('aria-current', a.hash === (page?.startsWith('board') ? '#/boards' : page ? '' : '#/'))
+  attempt(() => page === 'thought' ? thoughtPage(rest, mine) : page === 'boards' ? boardsPage(mine) : page === 'board' ? boardPage(decodeURIComponent(rest), mine) : homePage())
+}
+addEventListener('hashchange', go)
+loadBoards().catch(() => {})
+go()
+</script>
+</html>

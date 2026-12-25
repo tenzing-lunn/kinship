@@ -299,6 +299,28 @@ without having it explained, and end up somewhere new. Not one that says their t
 obvious advice, or merely disagrees. If none does, answer 0: showing nothing is better than a random quote.""", rows)
 
 
+def three(engine, judge, pool, thought, close, claim=None):
+    """The three quotes, each as soon as it is found: (job, row or None, the claim it argues with).
+    close: the closest rows to the thought. Questions that need no search first are asked while the others run."""
+    ally = pool.submit(judge.ally, thought, close)
+    directions = pool.submit(judge.directions, thought)
+    claimed = pool.submit(lambda: claim or judge.claim(thought))
+    shown = set()  # one quote never gets two jobs
+
+    def pick(job, choose, about, rows):
+        rows = [r for r in rows if r["id"] not in shown]
+        row = choose(about, rows) if rows else None
+        shown.update([row["id"]] if row else [])
+        return job, row
+
+    ally = ally.result()
+    shown.update([ally["id"]] if ally else [])
+    yield "with", ally, None
+    claim = claimed.result()
+    yield *pick("against", judge.opponent, claim, engine.against(claim) if claim else []), claim
+    yield *pick("elsewhere", judge.leap, thought, engine.elsewhere(directions.result() or [])), None
+
+
 class Plain:
     """One method on its own, with no re-sorting."""
 
@@ -326,30 +348,19 @@ def main():
         engine, judge, pool = Resorted(), Judge(), ThreadPoolExecutor()
 
     def ask_claude(thought, claim, close):
-        """The three quotes. Each question that needs no search first is asked while the others run."""
-        ally = pool.submit(judge.ally, thought, close)
-        directions = pool.submit(judge.directions, thought)
-        claim = claim or judge.claim(thought)
-        print("\nWith you")
-        if row := ally.result():
-            show(row, 1)
-        else:
-            print("    Nothing close to this thinks the same.")
-        print("\nAgainst you")
-        if claim:
-            print(f"    if you believe: {claim}")
-            rows = engine.against(claim)
-            if rows and (row := judge.opponent(claim, rows)):
-                show(row, 2)
+        empty = {"with": "Nothing close to this thinks the same.", "against": "Nothing close to this disagrees with you.",
+                 "elsewhere": "Found nowhere worth sending you."}
+        titles = {"with": "With you", "against": "Against you", "elsewhere": "Somewhere else"}
+        for rank, (job, row, believed) in enumerate(three(engine, judge, pool, thought, close, claim), 1):
+            print(f"\n{titles[job]}")
+            if believed:
+                print(f"    if you believe: {believed}")
+            if row:
+                show(row, rank)
+            elif job == "against" and not believed:
+                print("    There is no claim in this to disagree with.")
             else:
-                print("    Nothing close to this disagrees with you.")
-        else:
-            print("    There is no claim in this to disagree with.")
-        print("\nSomewhere else")
-        if row := judge.leap(thought, engine.elsewhere(directions.result() or [])):
-            show(row, 3)
-        else:
-            print("    Found nowhere worth sending you.")
+                print(f"    {empty[job]}")
 
     def answer(thought, claim=None):
         if args.method:

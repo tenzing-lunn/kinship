@@ -45,7 +45,7 @@ Take the 100 closest quotes, have a small local model read each one next to the 
 - **Result (2026-12-24): passed.** Blind, on 10 new thoughts: re-sorting won 5, lost 0, tied 5. Two of the ties were "neither list is good" (Norwegian goats, manners are dying). `search.py` now stays open: about 7 seconds to start, then 1 to 2 seconds a thought (slowest 3.5 of 20). It uses about 1.4 GB of memory while open.
 - `search.py` shows 3 quotes (Tenzing, 2026-12-24): ten padded the good ones with weak ones. `-k 10` still works with `--method`.
 
-## Milestone 3 (current): three quotes, three jobs
+## Milestone 3 (retest under way): three quotes, three jobs
 For each thought, show one quote **with you** (thought the same), one **against you** (would disagree) and one **somewhere else** (starts from your thought and goes in a direction you had not considered). Still a command line.
 
 - Build in that order: "with you" is today's top result, "against you" needs a model that judges agreement, "somewhere else" comes last because it is a matter of taste.
@@ -61,6 +61,16 @@ For each thought, show one quote **with you** (thought the same), one **against 
 - **First test on 10 new thoughts (2026-12-24): not passed.** Graded by Claude at Tenzing's word, so not blind; Tenzing can overrule any grade. "With you" 5 of 10 (needs 6), "against you" 5 (needs 6; it showed no quote on 3), "somewhere else" 10 (needs 5). "With you" is the only one still picked by the local re-sorter. These 10 are now used up: a retest needs 10 new ones.
 - **Fix (2026-12-24):** Claude now picks "with you" too, from the 10 closest, or says nothing fits. On 20 used thoughts it changed 13 picks, kept 5 and dropped 2. Book summaries are left out because BookSum text can't be sent; none were among the 10 nearest quotes for those 20 thoughts.
 - Questions and wishes have nothing to disagree with: 138 of 200 quotes "clashed" with "Why should I learn to paint". It needs a plain claim ("Learning to paint is worthwhile").
+
+## Milestone 4 (current): use it for a week
+A local app, asked for by Tenzing on 2026-12-24, ahead of the milestone 3 retest: type a thought, get the three quotes, keep one on a board. Double-click `Kinship.command`.
+
+- Keeping a quote needs a line in your own words. That line is the point, not the quote.
+- Everything typed is saved in `notebook.db` on this Mac: thoughts, quotes, yes/no answers, lines, boards, and when each board was opened. It is not in git and has no other copy.
+- **The milestone 3 retest happens here:** the first 10 thoughts typed in the app that weren't used before, judged with "Did its job?". Same pass rule. No quote shown counts as a miss, as in the first test.
+- **Pass (set 2026-12-24, before any use):** within 7 days of the first thought, Tenzing goes back to a board on a later day than they last added to it, without being reminded.
+- Not in it: art, music, accounts, sharing, or boards that change what the search finds.
+- Fixed on the way: the same quote could be both "with you" and "somewhere else".
 
 ## Data
 Read-only from `../design-library/index/library.parquet` (columns are in that folder's README). Never copy it into git.
@@ -82,6 +92,7 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requi
 .venv/bin/python index.py            # both search indexes, about 10-15 min; add 50000 for a quick subset
 .venv/bin/python test_search.py      # check both searches against slow, obvious versions
 ant auth login                       # once, for "against you"; or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+.venv/bin/python app.py               # the app, at http://localhost:4310 (or double-click Kinship.command)
 .venv/bin/python search.py            # type thoughts one after another, q to stop
 .venv/bin/python search.py "your thought" --claim "what you believe about it"
 .venv/bin/python score.py            # judge each method's top 5, blind; q stops, run again to continue

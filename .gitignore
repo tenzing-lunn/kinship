@@ -4,3 +4,6 @@ __pycache__/
 .DS_Store
 # personal: the real thoughts stay on this machine
 eval/thoughts*.txt
+
+# Tenzing's own thoughts, lines and boards
+notebook.db*
