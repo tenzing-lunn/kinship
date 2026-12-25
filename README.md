@@ -96,14 +96,26 @@ Open question: wallpost is also a social app. Does this become part of it, repla
 Tenzing wants people to experiment with it, and it should improve from their choices. The details below are Claude's proposal. Nothing here goes online before the milestone 4 week ends (2027-01-01).
 
 1. **On this Mac first (built 2026-12-25):** save every list Claude picks from, not only the winner; show one of the three spots as two unlabelled quotes and ask which one hits, or neither; rename "Keep" to "Save to board".
-2. **Letters, tested without code:** give about 10 people one quote and ask each to write back. If fewer than 5 write, or nobody wants to read the others, don't build it. Then test the matching: each person writes a thought and gets two unlabelled letters, one matched to it and one random, and says which they would answer. **Pass:** at least 8 of 10 choose the matched one (guessing does that about 5% of the time).
-3. **Online, by invite:** private accounts, separate consent for training, deletion, and letters if step 2 worked. Take BookSum out first and check the rights to the quotes.
+2. **Several people, with letters (built 2026-12-25, this Mac only):** `people.py`, see below. Tenzing chose to build letters before testing them by hand. If fewer than 5 of about 10 people write one, or nobody wants to read the others, take them out. Still to test without code, the matching: each person writes a thought and gets two unlabelled letters, one matched to it and one random, and says which they would answer. **Pass:** at least 8 of 10 choose the matched one (guessing does that about 5% of the time).
+3. **Online, by invite:** put `people.py` on a server. Check the rights to the quotes first. BookSum text is already never shown, but take it out of the copy that goes online.
 4. **Learning:** first a person's own taste, then a re-sorter trained on choices from people who agreed. A new model goes live only if it beats the old one on choices it has never seen.
 
 - **Pass:** at least 4 of 10 invited people come back in their second week without a reminder.
 - Letters start with one featured quote a week, so they aren't scattered over 610,000 quotes. Each is read before it goes public, and can be reported and taken down. No likes, comments or follower counts. Letters are not used for training unless the writer separately agrees.
 - "Unsigned" hides the name from readers, not from whoever runs the site. Say so.
 - Don't train on Claude's picks without written permission from Anthropic. Ask about human choices between quotes Claude helped select, too.
+
+### The several-people version
+`people.py` and `people.html`, on port 4320 with their own `people.db`. The milestone 4 app and its `notebook.db` are untouched.
+
+- Everyone gets a private link that works as their key. Whoever has the link is that person, so it must not be shared.
+- A letter answers one quote, signed or unsigned, private or sent. Nothing is public until the owner approves it. A report hides a letter until the owner looks.
+- The owner's review page doesn't say who wrote a letter unless asked, for when someone may be in danger. The letter form and the joining page say the owner can look things up.
+- **Not yet as the direction above says:** published letters go to everyone on the Letters page. Sending a line to the few people whose thoughts it fits is not built, and neither are the feed or kin.
+- Two separate yes/no answers for training: thoughts and choices, and letters. Both start as no. Nothing trains on either yet.
+- Leaving deletes everything a person wrote, public letters too.
+- Boards hold quotes and letters. Pictures are next to test: do descriptions of a picture's mood match thoughts better than what is in it? Start with the 236 CC0 images in `../design-library`.
+- **Before it goes online:** HTTPS with a Secure cookie, a cap on total spending (now 30 thoughts a day each, about 2 cents a thought), backups that honour deletion, and a faster "against you". On a processor alone the search needs about 15 seconds a thought (estimated), one at a time.
 
 ## Experiment: can the re-sorter teach the fast model? (2026-12-25, not passed)
 `distill.py`: the re-sorter scored about 67,000 pairs built from 2,000 short library quotes, and MiniLM's thought side was trained to rank them the same way. No Claude picks and no real thoughts were used for training. The pass rule was set before any result and is in the file.
@@ -135,6 +147,8 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requi
 .venv/bin/python test_search.py      # check both searches against slow, obvious versions
 ant auth login                       # once, for "against you"; or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 .venv/bin/python app.py               # the app, at http://localhost:4310 (or double-click Kinship.command)
+.venv/bin/python people.py            # the several-people version, at http://localhost:4320
+.venv/bin/python test_people.py       # can people see or change each other's things?
 .venv/bin/python search.py            # type thoughts one after another, q to stop
 .venv/bin/python search.py "your thought" --claim "what you believe about it"
 .venv/bin/python score.py            # judge each method's top 5, blind; q stops, run again to continue
