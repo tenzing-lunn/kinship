@@ -51,7 +51,8 @@ For each thought, show one quote **with you** (thought the same), one **against 
 - **Test:** 10 new thoughts. Tenzing says yes or no to each quote doing its job.
 - **Pass (set 2026-12-24, before any result):** "against you" works on at least 6 of 10 and "somewhere else" on at least 5 of 10, without "with you" falling below 6 of 10.
 - If nothing in the library disagrees, say so. Never pass off a weak match as a disagreement.
-- Open question: many thoughts are questions or wishes ("I want to live by the sea"), and it is not obvious what disagreeing with those means.
+- **"Against you", first version (2026-12-24):** of the 300 quotes closest to the claim, `DeBERTa-v3-base-mnli-fever-anli` (369 MB, MIT) keeps those that clash with it, then the re-sorter picks one. Claude's own reading on 12 past thoughts: 6 real disagreements, 6 not. Not good enough yet, and it almost never says "nothing disagrees" when it should.
+- Questions and wishes have nothing to disagree with: 138 of 200 quotes "clashed" with "Why should I learn to paint". So `search.py` asks for the thought as a plain claim ("Learning to paint is worthwhile").
 
 ## Data
 Read-only from `../design-library/index/library.parquet` (columns are in that folder's README). Never copy it into git.
@@ -73,6 +74,6 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requi
 .venv/bin/python index.py            # both search indexes, about 10-15 min; add 50000 for a quick subset
 .venv/bin/python test_search.py      # check both searches against slow, obvious versions
 .venv/bin/python search.py            # type thoughts one after another, q to stop
-.venv/bin/python search.py "your thought"
+.venv/bin/python search.py "your thought" --claim "what you believe about it"
 .venv/bin/python score.py            # judge each method's top 5, blind; q stops, run again to continue
 ```

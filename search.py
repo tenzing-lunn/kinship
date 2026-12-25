@@ -2,6 +2,7 @@
 
   search.py                     # stays open: type one thought after another, q to stop
   search.py "I feel lonely even around people"
+  search.py "Why should I learn to paint" --claim "Learning to paint is worthwhile"
   search.py --method embed -k 5 "..."     # one plain method, without re-sorting
 
 Build the index first with index.py.
@@ -19,7 +20,9 @@ from tokenizers import Tokenizer
 ROOT = pathlib.Path(__file__).resolve().parent
 INDEX = ROOT / "data/index"
 MODEL = pathlib.Path.home() / ".cache/chroma/onnx_models/all-MiniLM-L6-v2/onnx"
-RESORT_MODEL = pathlib.Path.home() / ".cache/huggingface/hub/models--mixedbread-ai--mxbai-rerank-base-v1/snapshots"
+HUB = pathlib.Path.home() / ".cache/huggingface/hub"
+RESORT_MODEL = HUB / "models--mixedbread-ai--mxbai-rerank-base-v1/snapshots"
+CLASH_MODEL = HUB / "models--MoritzLaurer--DeBERTa-v3-base-mnli-fever-anli/snapshots"
 
 
 # Words too common to say what a thought is about. Ignored in BM25 queries, or "I'm" outweighs "lonely".
@@ -100,33 +103,56 @@ class Embeddings:
         return self.vectors @ self.embed([query])[0]
 
 
-class Resorter:
-    """Reads the thought and one quote together and scores the pair (a "cross-encoder").
+class PairReader:
+    """A model that reads two texts together and scores the pair (a "cross-encoder").
 
     Embeddings turn each quote into numbers before the thought exists. This compares them word against word,
     which is far too slow for every row but takes about a second for 100.
     """
 
-    def __init__(self):
+    def __init__(self, model):
         import torch
         from transformers import AutoModelForSequenceClassification, AutoTokenizer, logging
         logging.disable_progress_bar()
-        folder = next(RESORT_MODEL.glob("*"))
+        folder = next(model.glob("*"))
         self.torch = torch
         self.tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)
         self.model = AutoModelForSequenceClassification.from_pretrained(folder, local_files_only=True, dtype=torch.float16)
         self.model = self.model.to("mps").eval()
 
-    def scores(self, thought, texts, batch=25):
-        out = np.zeros(len(texts), np.float32)
-        order = np.argsort([len(t) for t in texts])  # similar lengths together, so little padding is wasted
-        for start in range(0, len(texts), batch):
+    def read(self, firsts, seconds, cut, batch=25):
+        """One row of raw scores per pair. cut: which side to shorten when a pair is too long."""
+        out = [None] * len(firsts)
+        order = np.argsort([len(a) + len(b) for a, b in zip(firsts, seconds)])  # similar lengths together, less padding
+        for start in range(0, len(order), batch):
             rows = order[start:start + batch]
-            pairs = self.tokenizer([thought] * len(rows), [texts[i] for i in rows], padding=True,
-                                   truncation="only_second", max_length=320, return_tensors="pt").to("mps")
+            pairs = self.tokenizer([firsts[i] for i in rows], [seconds[i] for i in rows], padding=True,
+                                   truncation=cut, max_length=320, return_tensors="pt").to("mps")
             with self.torch.inference_mode():
-                out[rows] = self.model(**pairs).logits[:, 0].float().cpu().numpy()
-        return out
+                for i, scores in zip(rows, self.model(**pairs).logits.float().cpu().numpy()):
+                    out[i] = scores
+        return np.array(out)
+
+
+class Resorter(PairReader):
+    """How well does this quote match this thought?"""
+
+    def __init__(self):
+        super().__init__(RESORT_MODEL)
+
+    def scores(self, thought, texts):
+        return self.read([thought] * len(texts), texts, "only_second")[:, 0]
+
+
+class Checker(PairReader):
+    """If this quote is true, is the claim true, false, or neither? Returns the chance of "false" for each quote."""
+
+    def __init__(self):
+        super().__init__(CLASH_MODEL)
+
+    def clash(self, claim, texts):
+        scores = np.exp(self.read(texts, [claim] * len(texts), "only_first"))  # columns: agree, neither, clash
+        return scores[:, 2] / scores.sum(1)
 
 
 METHODS = {"bm25": BM25, "embed": Embeddings}
@@ -160,13 +186,13 @@ class Resorted:
 
     def __init__(self):
         with ThreadPoolExecutor() as pool:  # loading the model and reading the index take seconds each, so overlap them
-            resorter = pool.submit(Resorter)
+            models = pool.submit(lambda: (Resorter(), Checker()))
             self.table, self.embed = load_rows(), Embedder()
             vectors = np.load(INDEX / "embeddings.npy", mmap_mode="r")
             half = np.empty(vectors.shape, np.float16)  # half the memory, so macOS doesn't keep dropping it
             for start in range(0, len(vectors), 50000):
                 half[start:start + 50000] = vectors[start:start + 50000]
-        self.resorter = resorter.result()
+        self.resorter, self.checker = models.result()
         self.torch = self.resorter.torch
         self.vectors = self.torch.from_numpy(half).to("mps")
 
@@ -178,6 +204,17 @@ class Resorted:
         rows = self.table.take(self.closest(thought)).to_pylist()
         scores = self.resorter.scores(thought, [r["text"] for r in rows])
         return [(rows[i], scores[i]) for i in top(scores, k)]
+
+    def against(self, claim):
+        """The quote that argues hardest with the claim, or None. Similar is not the same as agreeing, so first
+        drop everything that doesn't clash, then ask the re-sorter which of the rest sounds most like an answer."""
+        rows = self.table.take(self.closest(claim, 300)).to_pylist()
+        clash = self.checker.clash(claim, [r["text"] for r in rows])
+        rows = [r for r, c in zip(rows, clash) if c > 0.5]
+        if not rows:
+            return None
+        scores = self.resorter.scores(f'Someone who disagrees with this: "{claim}"', [r["text"] for r in rows])
+        return rows[scores.argmax()], scores.max()
 
 
 class Plain:
@@ -194,6 +231,7 @@ class Plain:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("thought", nargs="?", help="leave out to keep typing thoughts")
+    parser.add_argument("--claim", help="the thought as a plain claim, to find someone who disagrees with it")
     parser.add_argument("--method", choices=METHODS, help="one plain search, without re-sorting")
     parser.add_argument("-k", type=int, default=3, help="how many quotes to show")
     args = parser.parse_args()
@@ -201,12 +239,22 @@ def main():
         print("Loading, about 10 seconds...", flush=True)
     engine = Plain(args.method) if args.method else Resorted()
 
-    def answer(thought):
-        for rank, (row, score) in enumerate(engine.search(thought, args.k), 1):
+    def answer(thought, claim):
+        if args.method:
+            for rank, (row, score) in enumerate(engine.search(thought, args.k), 1):
+                show(row, rank, score)
+            return
+        print("\nWith you")
+        for rank, (row, score) in enumerate(engine.search(thought, args.k - 1), 1):
             show(row, rank, score)
+        print("\nAgainst you")
+        if found := engine.against(claim or thought):
+            show(found[0], args.k, found[1])
+        else:
+            print("    Nothing close to this disagrees with you.")
 
     if args.thought:
-        return answer(args.thought)
+        return answer(args.thought, args.claim)
     while True:
         try:
             thought = input("\nYour thought (q to stop): ").strip()
@@ -215,7 +263,8 @@ def main():
         if thought.lower() == "q":
             return
         if thought:
-            answer(thought)
+            claim = "" if args.method else input("What do you believe about it, as a plain claim? (Enter = use the thought): ").strip()
+            answer(thought, claim)
 
 
 if __name__ == "__main__":
