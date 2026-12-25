@@ -28,6 +28,9 @@ A command-line search over quotes and book summaries. Nothing else: no UI, no ac
 - **Pass:** Tenzing marks at least one of the top 5 as "yes, that's it" for 12 of 20 (a starting bar, his to change).
 - **Fail:** look at why (bad quotes, bad matching, missing sources) before adding data or features.
 - **Result (2026-12-24): provisional pass for embeddings, 15 of 20** (14 without one "kinda"). Not a blind result: Claude graded all 187 quotes, then Tenzing said yes or no to 18 picks (19 quotes). BM25: 5 confirmed, and at most 10 even by Claude's grades.
+- **Blind check on 10 new thoughts (2026-12-24): 7 of 10 in the top 5, 8 of 10 in the top 10**, embeddings only. Tenzing judged every quote without knowing which version found it. Supports the pass, but 10 is a small sample and the yeses were generous.
+- **Second model tried and dropped (2026-12-24):** mixing in `bge-small-en-v1.5` tied 8 to 8 in the top 10; the rule, set beforehand, needed 2 more. It found slightly more liked quotes (35 to 30). See `compare.py`.
+- **Main weakness:** it matches the topic and loses the qualifier. "Easter in norway" found Easter and Norway but never both; "how to listen patiently" lost "patiently".
 
 ## Data
 Read-only from `../design-library/index/library.parquet` (columns are in that folder's README). Never copy it into git.
