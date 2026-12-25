@@ -2,12 +2,14 @@
 
   search.py                     # stays open: type one thought after another, q to stop
   search.py "I feel lonely even around people"
-  search.py "Why should I learn to paint" --claim "Learning to paint is worthwhile"
+  search.py "Why should I learn to paint" --claim "Learning to paint is worthwhile"    # word the claim yourself
   search.py --method embed -k 5 "..."     # one plain method, without re-sorting
 
+"Against you" sends the thought and up to 10 Wikiquote quotes to Claude. Everything else runs on this machine.
 Build the index first with index.py.
 """
 import argparse
+import json
 import pathlib
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -177,8 +179,8 @@ def describe(row):
     return f"{row['title']}{' — ' + source if source else ''}"
 
 
-def show(row, rank, score):
-    print(f"{rank:>2}. [{score:.2f}] {row['text']}\n      {describe(row)}\n      {row['url'] or 'no link'}")
+def show(row, rank, score=None):
+    print(f"{rank:>2}. {'' if score is None else f'[{score:.2f}] '}{row['text']}\n      {describe(row)}\n      {row['url'] or 'no link'}")
 
 
 class Resorted:
@@ -205,16 +207,59 @@ class Resorted:
         scores = self.resorter.scores(thought, [r["text"] for r in rows])
         return [(rows[i], scores[i]) for i in top(scores, k)]
 
-    def against(self, claim):
-        """The quote that argues hardest with the claim, or None. Similar is not the same as agreeing, so first
-        drop everything that doesn't clash, then ask the re-sorter which of the rest sounds most like an answer."""
+    def against(self, claim, k=10):
+        """The k likeliest quotes to argue with the claim. Similar is not the same as agreeing, so first drop
+        everything that doesn't clash, then ask the re-sorter which of the rest sound most like an answer.
+        Right about half the time at number 1, but usually somewhere in the 10: the Judge picks."""
         rows = self.table.take(self.closest(claim, 300)).to_pylist()
+        rows = [r for r in rows if r["kind"] != "summary"]  # BookSum text is personal use only: never send it out
         clash = self.checker.clash(claim, [r["text"] for r in rows])
         rows = [r for r, c in zip(rows, clash) if c > 0.5]
         if not rows:
-            return None
+            return []
         scores = self.resorter.scores(f'Someone who disagrees with this: "{claim}"', [r["text"] for r in rows])
-        return rows[scores.argmax()], scores.max()
+        return [rows[i] for i in np.argsort(-scores)[:k]]
+
+
+class Judge:
+    """Claude, for the two steps the small local models got wrong: wording the claim and picking the quote."""
+
+    def __init__(self):
+        import anthropic
+        self.client = anthropic.Anthropic()  # finds the key or sign-in by itself
+
+    def ask(self, prompt, name, kind):
+        """One question, one answer of the given type (None if Claude gave no usable answer)."""
+        reply = self.client.beta.messages.create(
+            model="claude-opus-5-6", max_tokens=4000,
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default",  # another Claude model steps in on a refusal
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": {
+                "type": "object", "properties": {name: {"type": kind}}, "required": [name], "additionalProperties": False}}},
+            messages=[{"role": "user", "content": prompt}])
+        if reply.stop_reason != "end_turn":
+            return None
+        return json.loads(next(b.text for b in reply.content if b.type == "text"))[name]
+
+    def claim(self, thought):
+        return self.ask(f"""Someone typed this thought into a quote search: <thought>{thought}</thought>
+
+Write the belief behind it as one short, plain claim that another person could disagree with. Keep their side: \
+"Why should I learn to paint" becomes "Learning to paint is worthwhile", not the opposite. "I want to be famous" becomes \
+"Being famous makes life better". If the thought is only a topic, with no belief behind it, answer with an empty string.""",
+                        "claim", "string")
+
+    def pick(self, claim, texts):
+        """The index of the quote that really argues with the claim, or None."""
+        quotes = "\n".join(f'<quote number="{i}">{t}</quote>' for i, t in enumerate(texts, 1))
+        number = self.ask(f"""Someone believes this: <claim>{claim}</claim>
+
+{quotes}
+
+Which quote would they feel is arguing against them? The speaker has to disagree with this claim, not with a \
+different one on the same topic, and not merely sound negative. If several do, pick the one most worth thinking about. \
+If none does, answer 0: showing nothing is better than showing a quote that agrees or misses the point.""",
+                          "number", "integer")
+        return number - 1 if number and 1 <= number <= len(texts) else None
 
 
 class Plain:
@@ -237,9 +282,13 @@ def main():
     args = parser.parse_args()
     if not args.thought:
         print("Loading, about 10 seconds...", flush=True)
-    engine = Plain(args.method) if args.method else Resorted()
+    if args.method:
+        engine = Plain(args.method)
+    else:
+        import anthropic
+        engine, judge = Resorted(), Judge()
 
-    def answer(thought, claim):
+    def answer(thought, claim=None):
         if args.method:
             for rank, (row, score) in enumerate(engine.search(thought, args.k), 1):
                 show(row, rank, score)
@@ -248,10 +297,18 @@ def main():
         for rank, (row, score) in enumerate(engine.search(thought, args.k - 1), 1):
             show(row, rank, score)
         print("\nAgainst you")
-        if found := engine.against(claim or thought):
-            show(found[0], args.k, found[1])
-        else:
-            print("    Nothing close to this disagrees with you.")
+        try:
+            claim = claim or judge.claim(thought)
+            if not claim:
+                return print("    There is no claim in this to disagree with.")
+            print(f"    if you believe: {claim}")
+            rows = engine.against(claim)
+            picked = judge.pick(claim, [r["text"] for r in rows]) if rows else None
+        except (anthropic.AnthropicError, TypeError) as error:  # the SDK raises TypeError when nobody is signed in
+            return print(f"    Could not ask Claude: {error}")
+        if picked is None:
+            return print("    Nothing close to this disagrees with you.")
+        show(rows[picked], args.k)
 
     if args.thought:
         return answer(args.thought, args.claim)
@@ -263,8 +320,7 @@ def main():
         if thought.lower() == "q":
             return
         if thought:
-            claim = "" if args.method else input("What do you believe about it, as a plain claim? (Enter = use the thought): ").strip()
-            answer(thought, claim)
+            answer(thought)
 
 
 if __name__ == "__main__":

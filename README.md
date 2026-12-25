@@ -54,7 +54,8 @@ For each thought, show one quote **with you** (thought the same), one **against 
 - **"Against you", first version (2026-12-24):** of the 300 quotes closest to the claim, `DeBERTa-v3-base-mnli-fever-anli` (369 MB, MIT) keeps those that clash with it, then the re-sorter picks one. Claude's own reading on 12 past thoughts: 6 real disagreements, 6 not. Not good enough yet, and it almost never says "nothing disagrees" when it should.
 - **Small language model as the judge (2026-12-24): dropped.** Qwen3-1.7B (4-bit) chose from the top 10 clashing quotes on the same 12. It scored 8, and 7 with the list reversed, against 6 now. But always picking number 2 also scores 8, it kept the same quote in only 3 of 12 when the order flipped, and it never said "none". It also wrote bad claims ("Why should I learn to paint" became "Learning to paint is a waste of time").
 - The candidates are fine and the picking is not: by Claude's reading, 11 of the 12 top-10 lists contain a real disagreement.
-- Questions and wishes have nothing to disagree with: 138 of 200 quotes "clashed" with "Why should I learn to paint". So `search.py` asks for the thought as a plain claim ("Learning to paint is worthwhile").
+- **Claude picks instead (Tenzing, 2026-12-24).** `claude-opus-5-6` words the thought as a claim, then picks from the 10 quotes or says none fit. This sends the thought and those quotes to Anthropic; everything else stays local, and BookSum text is never sent. Not tested with real answers yet.
+- Questions and wishes have nothing to disagree with: 138 of 200 quotes "clashed" with "Why should I learn to paint". It needs a plain claim ("Learning to paint is worthwhile").
 
 ## Data
 Read-only from `../design-library/index/library.parquet` (columns are in that folder's README). Never copy it into git.
@@ -75,6 +76,7 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requi
 .venv/bin/python sample.py 20        # read random kept rows; add "dropped" for the rejects
 .venv/bin/python index.py            # both search indexes, about 10-15 min; add 50000 for a quick subset
 .venv/bin/python test_search.py      # check both searches against slow, obvious versions
+ant auth login                       # once, for "against you"; or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 .venv/bin/python search.py            # type thoughts one after another, q to stop
 .venv/bin/python search.py "your thought" --claim "what you believe about it"
 .venv/bin/python score.py            # judge each method's top 5, blind; q stops, run again to continue
