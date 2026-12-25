@@ -112,10 +112,15 @@ Tenzing wants people to experiment with it, and it should improve from their cho
 - A letter answers one quote, signed or unsigned, private or sent. Nothing is public until the owner approves it. A report hides a letter until the owner looks.
 - The owner's review page doesn't say who wrote a letter unless asked, for when someone may be in danger. The letter form and the joining page say the owner can look things up.
 - **Not yet as the direction above says:** published letters go to everyone on the Letters page. Sending a line to the few people whose thoughts it fits is not built, and neither are the feed or kin.
-- Two separate yes/no answers for training: thoughts and choices, and letters. Both start as no. Nothing trains on either yet.
+- Two separate yes/no answers for training: thoughts and choices, and letters. Both start as no, and are asked on the You page, not when joining. Nothing trains on either yet.
 - Leaving deletes everything a person wrote, public letters too.
+- Made simpler on 2026-12-25: each quote has Save, Write back and Not for me. "Did its job? Yes / No" is gone here, so a yes is now a save, a letter or a pick between two. Something saved without naming a board goes to "Loose ends".
 - Boards hold quotes and letters. Pictures are next to test: do descriptions of a picture's mood match thoughts better than what is in it? Start with the 236 CC0 images in `../design-library`.
-- **Before it goes online:** HTTPS with a Secure cookie, a cap on total spending (now 30 thoughts a day each, about 2 cents a thought), backups that honour deletion, and a faster "against you". On a processor alone the search needs about 15 seconds a thought (estimated), one at a time.
+- **Getting it to people (Tenzing asked for this on 2026-12-25):**
+  1. *A few friends, from this Mac.* Tailscale Funnel gives the Mac a public https address for free. It works only while the Mac is awake and Kinship is open. Give the program that address: `people.py https://the-address`. It then answers there too and sends the key only over https.
+  2. *About 10 people, on a rented server.* About 4 GB of memory, 2.5 GB of disk and an API key of its own. `search.py` has to learn to run without a Mac's graphics chip, where "against you" takes about 8 seconds (estimated), so speed that up first. Needs backups that honour deletion.
+  - Limits: 30 thoughts a day each and 100 for everyone together, about $2 a day.
+  - Quotes link to their Wikiquote page and the You page names the licence (CC BY-SA 4.0). That covers Wikiquote's work, not every quote: recent authors may still hold rights. BookSum text is never shown, but leave it out of a server's copy.
 
 ## Experiment: can the re-sorter teach the fast model? (2026-12-25, not passed)
 `distill.py`: the re-sorter scored about 67,000 pairs built from 2,000 short library quotes, and MiniLM's thought side was trained to rank them the same way. No Claude picks and no real thoughts were used for training. The pass rule was set before any result and is in the file.

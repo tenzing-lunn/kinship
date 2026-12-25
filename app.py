@@ -43,6 +43,7 @@ pool = ThreadPoolExecutor()
 engine = None  # a future: the models take about 10 seconds to load, and boards should not wait for them
 one_at_a_time = threading.Lock()  # the models share one graphics chip
 running = set()
+hosts = set()  # other addresses this may answer to, besides this machine's own
 
 
 def sql(query, *values):
@@ -182,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def reply(self, action):
         # Other websites open in the same browser must not be able to read the notebook or spend money.
-        if self.headers.get("Host") not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}"):
+        if self.headers.get("Host") not in {f"127.0.0.1:{PORT}", f"localhost:{PORT}"} | hosts:
             return self.start(403)
         try:
             status, answer = 200, action()

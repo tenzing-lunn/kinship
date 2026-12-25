@@ -31,7 +31,7 @@ def three(engine, judge, pool, thought, close, shown=None):
 
 
 app.three, app.Judge = three, lambda: None
-threading.Thread(target=people.main, args=(Search,), daemon=True).start()
+threading.Thread(target=people.main, args=(Search, "https://kinship.example"), daemon=True).start()
 time.sleep(1)
 
 
@@ -139,6 +139,26 @@ def test_limits():
     app.sql("insert into thoughts (at, text, person) select ?, 'filler', people.id from people, json_each(?) where note = 'bob'",
             app.now(), json.dumps(list(range(people.A_DAY))))
     no(bob, "ask", {"thought": "one too many"})
+    before = len(ok(ann, "home")["thoughts"])
+    try:
+        no(ann, "ask", {"thought": "x", "more": "x" * 100_000})
+    except ConnectionError:  # hung up on without reading it all
+        pass
+    assert len(ok(ann, "home")["thoughts"]) == before
+    people.ALL_A_DAY = people.A_DAY
+    no(ann, "ask", {"thought": "one too many for everyone"})
+
+
+def test_on_the_web():
+    ok(ann, "me", host="kinship.example")
+    for host, secure in (("kinship.example", True), ("localhost:4399", False)):  # the key never travels unencrypted
+        c = http.client.HTTPConnection("127.0.0.1", 4399)
+        c.request("GET", "/i/" + ann, headers={"Host": host})
+        cookie = c.getresponse().getheader("Set-Cookie")
+        assert "HttpOnly" in cookie and ("Secure" in cookie) == secure
+    app.sql("update thoughts set error = 'org 123 has no credit' where id = ?", secret["id"])
+    assert ok(ann, f"thought/{secret['id']}")["error"] == "error"  # nothing about the owner's account
+    assert "waiting" not in ok(ann, "me") and ok(boss, "me")["address"] == "https://kinship.example"
 
 
 def test_leaving_deletes_everything():

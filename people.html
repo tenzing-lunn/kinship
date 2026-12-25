@@ -65,9 +65,7 @@ blockquote.long { font-size: 17px; line-height: 1.5; }
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 18px; font-size: 14px; }
 .acts button { font-weight: 600; }
 .pill { border: 1.5px solid currentColor; border-radius: 999px; padding: 5px 15px; }
-.pill:hover, .pill[aria-pressed=true] { background: var(--c, var(--ink)); color: var(--sheet); border-color: var(--c, var(--ink)); }
-.small { padding: 3px 11px; }
-.did { display: flex; gap: 8px; align-items: center; }
+.pill:hover { background: var(--c, var(--ink)); color: var(--sheet); border-color: var(--c, var(--ink)); }
 
 form.keep { margin-top: 18px; background: var(--sheet); color: var(--ink); border-radius: 4px; padding: 18px; display: grid; gap: 14px; }
 form.keep label { display: grid; gap: 5px; font-weight: 600; font-size: 14px; }
@@ -116,13 +114,13 @@ form.keep legend { font-weight: 600; font-size: 14px; padding: 0 0 6px; }
 #toast button { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 900px) {
-  header { column-gap: 14px; font-size: 15px; } header .name { flex-basis: 100%; }
+  header { column-gap: 14px; font-size: 15px; }
   .gloss { display: block; } .gloss > * + * { margin-top: 44px !important; }
   .boards > a { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
-<header><a class="name" href="#/">Kinship</a><a href="#/">New thought</a><a href="#/letters">Letters</a><a href="#/boards">Boards</a><a href="#/you">You</a></header>
+<header><a class="name" href="#/">Kinship</a><a href="#/">Thoughts</a><a href="#/letters">Letters</a><a href="#/boards">Boards</a><a href="#/you">You</a></header>
 <main id="main"></main>
 <datalist id="boards"></datalist>
 <div id="toast" role="status"></div>
@@ -131,6 +129,7 @@ const main = document.getElementById('main'), toast = document.getElementById('t
 const TITLE = {with: 'With you', against: 'Against you', elsewhere: 'Somewhere else', closest: 'The closest quote'}
 const LOOKING = {with: 'Looking for someone who shares it', against: 'Looking for someone who’d fight it', elsewhere: 'Looking for somewhere you haven’t been'}
 const NONE = {with: 'Nobody in the library says quite this.', against: 'Nobody in the library argues with this.', elsewhere: 'Found nowhere worth sending you.'}
+const LOOSE = 'Loose ends'  // the board for things saved without naming one
 let visit = 0, lastBoard = '', me = {}
 
 // Builds an element. Text is always set as text, never as HTML.
@@ -161,12 +160,12 @@ const boardLink = name => '#/board/' + encodeURIComponent(name)
 
 function keepForm(start, submit, cancel) {
   const line = el('textarea', {rows: 3, required: true, value: start.line || ''})
-  const board = el('input', {list: 'boards', required: true, value: start.board || lastBoard, autocomplete: 'off'})
+  const board = el('input', {list: 'boards', value: start.board || lastBoard, autocomplete: 'off', placeholder: LOOSE, onfocus: () => board.select()})
   const form = el('form', {className: 'keep'},
-    el('label', {}, 'Why save it? In your own words', line),
-    el('label', {}, 'Board: what are you working out?', board),
-    el('div', {className: 'acts'}, el('button', {className: 'solid', textContent: 'Save to board'}), el('button', {type: 'button', textContent: 'Cancel', onclick: cancel})))
-  form.onsubmit = event => { event.preventDefault(); attempt(async () => { await submit({line: line.value, board: board.value}); lastBoard = board.value.trim(); loadBoards() }) }
+    el('label', {}, 'Why? One line in your own words', line),
+    el('label', {}, 'Board', board),
+    el('div', {className: 'acts'}, el('button', {className: 'solid', textContent: 'Save'}), el('button', {type: 'button', textContent: 'Cancel', onclick: cancel})))
+  form.onsubmit = event => { event.preventDefault(); attempt(async () => { const name = board.value.trim() || LOOSE; await submit({line: line.value, board: name}); lastBoard = name; loadBoards() }) }
   setTimeout(() => line.focus())
   return form
 }
@@ -178,7 +177,7 @@ function letterForm(to, done, cancel) {
   body.oninput = () => sessionStorage.setItem(draft, body.value)
   const send = el('button', {className: 'solid', textContent: 'Send it out'}), keep = el('button', {type: 'button', className: 'pill', textContent: 'Keep it private'})
   const form = el('form', {className: 'keep wide'}, el('label', {}, 'Write back', body), el('label', {}, 'Sign it, if you like', name),
-    el('p', {className: 'quiet', textContent: 'Sent letters are read before they go public. Unsigned hides your name from readers, but whoever runs Kinship could still look up who wrote it. Leave out other people’s names.'}),
+    el('p', {className: 'quiet', textContent: 'It’s read before it goes public. Unsigned hides your name from readers, not from whoever runs Kinship. Don’t name other people.'}),
     el('div', {className: 'acts'}, send, keep, el('button', {type: 'button', textContent: 'Cancel', onclick: cancel})))
   const submit = out => attempt(async () => {
     if (!form.reportValidity()) return
@@ -201,6 +200,7 @@ const quote = r => [el('blockquote', {className: r.text.length > 420 ? 'long' : 
 
 async function loadBoards() {
   const home = await api('home')
+  lastBoard ||= home.boards[0]?.board || ''
   document.getElementById('boards').replaceChildren(...home.boards.map(b => el('option', {value: b.board})))
   return home
 }
@@ -239,23 +239,22 @@ function fillVoice(slot, r, kept) {
     if (r.pair.choice === 'neither') return slot.append(el('p', {className: 'none', textContent: 'You said neither one hit.'}), el('div', {className: 'acts'}, again))
   }
   slot.append(...quote(r.pair?.quotes.find(q => q.name === r.pair.choice) || r))
-  // Only the two buttons change: redrawing the whole slot could close a form that is being typed in.
-  const verdict = answer => el('button', {className: 'pill small', textContent: answer === 'yes' ? 'Yes' : 'No', ariaPressed: String(r.verdict === answer), onclick: event => attempt(async () => {
-    const next = r.verdict === answer ? null : answer, pair = event.target.parentNode.querySelectorAll('button')
-    await api('verdict', {result: r.id, verdict: next})
-    r.verdict = next
-    pair.forEach((button, i) => button.ariaPressed = String(next === ['yes', 'no'][i])) })})
-  const did = again || r.job !== 'closest' && el('span', {className: 'did'}, 'Did its job?', verdict('yes'), verdict('no'))
+  const missed = () => r.verdict === 'no' ? 'Noted. Undo' : 'Not for me'
+  const miss = again || r.job !== 'closest' && el('button', {className: 'link', textContent: missed(), onclick: event => attempt(async () => {
+    const verdict = r.verdict === 'no' ? null : 'no'
+    await api('verdict', {result: r.id, verdict})
+    r.verdict = verdict
+    event.target.textContent = missed() })})
   const written = r.written?.count && el('a', {href: quoteLink(r.written.quote), textContent: r.written.count === 1 ? 'Read 1 letter' : `Read ${r.written.count} letters`})
-  const back = r.job !== 'closest' && el('button', {className: 'pill', textContent: 'Write back', onclick: event =>
+  const back = r.job !== 'closest' && el('button', {className: 'link', textContent: 'Write back', onclick: event =>
     event.target.parentNode.replaceWith(letterForm({result: r.id}, () => fillVoice(slot, r, kept), () => fillVoice(slot, r, kept)))})
   if (kept) return slot.append(el('div', {className: 'yours'}, el('p', {textContent: kept.line}),
-    el('p', {className: 'source', style: 'font-size:14px;font-weight:500'}, 'Saved to ', el('a', {href: boardLink(kept.board), textContent: kept.board}))), el('div', {className: 'acts'}, back, written, again ? '' : did))
-  const acts = el('div', {className: 'acts'}, el('button', {className: 'pill', textContent: 'Save to board', onclick: () =>
+    el('p', {className: 'source', style: 'font-size:14px;font-weight:500'}, 'Saved to ', el('a', {href: boardLink(kept.board), textContent: kept.board}))), el('div', {className: 'acts'}, back, written))
+  const acts = el('div', {className: 'acts'}, el('button', {className: 'pill', textContent: 'Save', onclick: () =>
     acts.replaceWith(keepForm({}, async values => {
       const {id} = await api('keep', {result: r.id, ...values})
       fillVoice(slot, r, {id, ...values, board: values.board.trim().replace(/\s+/g, ' ')})
-    }, () => fillVoice(slot, r, kept)))}), back, written, did)
+    }, () => fillVoice(slot, r, kept)))}), back, miss, written)
   slot.append(acts)
 }
 
@@ -283,7 +282,7 @@ async function thoughtPage(id, mine) {
       for (const slot of Object.values(slots)) if (slot.classList.contains('waiting')) slot.remove()
       if (t.error || t.results.length < 3) main.append(el('div', {className: 'note'},
         el('p', {textContent: t.error ? 'Couldn’t reach Claude, which picks the quotes. Try again in a minute.' : 'This search was cut off before it finished.'}),
-        t.error && el('p', {className: 'quiet', textContent: t.error}),
+        t.error && me.owner && el('p', {className: 'quiet', textContent: t.error}),
         el('div', {className: 'acts'}, el('button', {className: 'solid', textContent: 'Try again', onclick: () => attempt(async () => { location.hash = '#/thought/' + (await api('ask', {thought: t.text})).id })}))))
       main.append(el('p', {className: 'again'}, el('a', {href: '#/', textContent: 'Another thought'})))
       return
@@ -325,8 +324,8 @@ async function boardPage(name, mine) {
 }
 
 const STATE = {private: 'Private', waiting: 'Waiting to be read', public: 'Public', declined: 'Not published', reported: 'Hidden while it’s checked'}
-// One letter. showQuote: say what it answers. again: redraw the page after a change.
-function letterCard(l, showQuote, again) {
+// One letter. showQuote: say what it answers. manage: it's mine, and this is the page where I can change it. again: redraw the page after a change.
+function letterCard(l, showQuote, again, manage) {
   const act = (label, path, extra) => el('button', {className: 'link', textContent: label, onclick: () => attempt(async () => { await api(path, {id: l.id, ...extra}); again() })})
   const sure = (button, label) => { const go = button.onclick; button.onclick = () => { button.textContent = label; button.onclick = go }; return button }
   const card = el('article', {className: 'letter'}), draw = () => card.replaceChildren(
@@ -334,11 +333,11 @@ function letterCard(l, showQuote, again) {
     el('p', {className: 'body', textContent: l.body}), el('p', {className: 'by', textContent: l.name || 'Unsigned'}),
     acts())
   const acts = () => {
-    const row = el('div', {className: 'acts'}, l.mine && el('span', {className: 'quiet', textContent: `Yours. ${STATE[l.state]}.`}),
-      l.state === 'public' && el('button', {className: 'pill small', textContent: 'Save to board', onclick: () => row.replaceWith(keepForm({}, async values => { await api('keep', {letter: l.id, ...values}); say('Saved to your board.'); draw() }, draw))}),
-      l.mine && (l.state === 'private' || l.state === 'declined') && act('Send it out', 'send'),
-      l.mine && l.state !== 'private' && act('Make it private', 'unsend'),
-      l.mine && sure(act('Delete', 'erase'), 'Delete for good?'),
+    const row = el('div', {className: 'acts'}, l.mine && (manage ? el('span', {className: 'quiet', textContent: STATE[l.state] + '.'}) : el('a', {href: '#/you', textContent: `Yours. ${STATE[l.state]}.`})),
+      !l.mine && l.state === 'public' && el('button', {className: 'pill', textContent: 'Save', onclick: () => row.replaceWith(keepForm({}, async values => { await api('keep', {letter: l.id, ...values}); say('Saved to your board.'); draw() }, draw))}),
+      manage && (l.state === 'private' || l.state === 'declined') && act('Send it out', 'send'),
+      manage && l.state !== 'private' && act('Make it private', 'unsend'),
+      manage && sure(act('Delete', 'erase'), 'Delete for good?'),
       !l.mine && l.state === 'public' && sure(act('Report', 'report'), 'Report and hide it?'),
       me.owner && l.state === 'public' && !l.mine && act('Take down', 'decide', {yes: false}))
     return row
@@ -370,20 +369,20 @@ async function quotePage(id, mine) {
 }
 
 const check = (label, on) => { const box = el('input', {type: 'checkbox', checked: Boolean(on)}); return [box, el('label', {className: 'check'}, box, el('span', {textContent: label}))] }
-function aboutForm(button, done) {
+function aboutForm(button, done) {  // the training questions wait for the You page: until then the answer is no
   const name = el('input', {required: true, maxLength: 60, value: me.name || '', autocomplete: 'nickname'})
   const [choices, choicesRow] = check('My thoughts, the quotes I pick and what I save', me.choices), [letters, lettersRow] = check('My letters', me.letters)
   const form = el('form', {className: 'keep'}, el('label', {}, 'What should Kinship call you?', name),
-    el('fieldset', {}, el('legend', {textContent: 'May Kinship learn from these? You can say no to both.'}), choicesRow, lettersRow),
+    me.joined && el('fieldset', {}, el('legend', {textContent: 'May Kinship learn from these? You can say no to both.'}), choicesRow, lettersRow),
     el('div', {className: 'acts'}, el('button', {className: 'solid', textContent: button})))
   form.onsubmit = event => { event.preventDefault(); attempt(async () => { await api('settings', {name: name.value, choices: choices.checked, letters: letters.checked}); me = await api('me'); done() }) }
   return form
 }
 function joinPage() {
   main.replaceChildren(el('div', {className: 'letters'}, el('h1', {textContent: 'Bring a thought. Find out who’s been there.'}),
-    el('p', {className: 'text', textContent: 'Kinship answers with someone who agrees, someone who’d argue, and someone who takes it somewhere new. Keep what changes you, or write back.'}),
-    el('p', {className: 'text', textContent: 'Your thoughts and boards don’t appear to other people here. Whoever runs Kinship could still read them, and each thought is sent to Claude, made by Anthropic, to choose the quotes. You can delete everything at any time.'}),
-    el('p', {className: 'text', textContent: 'The private link you opened is your key. Keep the message it came in, and don’t share it.'}), aboutForm('Start', () => { location.hash = '#/'; menu(); go() })))
+    el('p', {className: 'text', textContent: 'You get three quotes: one that agrees, one that argues and one that goes somewhere new.'}),
+    el('p', {className: 'text', textContent: 'Other people here don’t see your thoughts or boards. Whoever runs Kinship could, and each thought is sent to Claude, an AI made by Anthropic, to choose the quotes. You can delete everything at any time.'}),
+    aboutForm('Start', () => { location.hash = '#/'; menu(); go() }), el('p', {className: 'quiet text', textContent: 'The link you opened is your key. Keep the message it came in, and don’t share it.'})))
 }
 
 async function youPage(mine) {
@@ -394,16 +393,19 @@ async function youPage(mine) {
     erase.replaceWith(el('div', {className: 'acts'}, el('span', {textContent: 'This deletes your thoughts, boards and letters, including public ones. It can’t be undone.'}),
       el('button', {className: 'solid', textContent: 'Delete it all', onclick: () => attempt(async () => { await api('leave', {}); me = {}; menu(); go() })}), el('button', {textContent: 'Cancel', onclick: again})))
   }})
-  main.replaceChildren(el('div', {className: 'letters'}, el('h1', {textContent: me.name}), aboutForm('Save', () => say('Saved.')),
-    el('h2', {textContent: 'Your letters'}), letters.length ? letters.map(l => letterCard(l, true, again)) : el('p', {className: 'text', textContent: 'You haven’t written back to anything yet.'}),
-    me.owner ? '' : [el('h2', {textContent: 'Leave'}), el('p', {className: 'text'}, erase)]))
+  main.replaceChildren(el('div', {className: 'letters'}, el('h1', {textContent: me.name}),
+    me.owner && el('p', {className: 'text'}, el('a', {href: '#/review', textContent: 'Review letters and invite people'})),
+    el('h2', {textContent: 'Your letters'}), letters.length ? letters.map(l => letterCard(l, true, again, true)) : el('p', {className: 'text', textContent: 'You haven’t written back to anything yet.'}),
+    el('h2', {textContent: 'Settings'}), aboutForm('Save', () => say('Saved.')),
+    me.owner ? '' : [el('h2', {textContent: 'Leave'}), el('p', {className: 'text'}, erase)],
+    el('p', {className: 'quiet text', style: 'margin-top:56px'}, 'Quotes come from ', el('a', {href: 'https://en.wikiquote.org', target: '_blank', rel: 'noreferrer', textContent: 'Wikiquote'}), ', under ', el('a', {href: 'https://creativecommons.org/licenses/by-sa/4.0/', target: '_blank', rel: 'noreferrer', textContent: 'CC BY-SA 4.0'}), '.')))
 }
 
 async function reviewPage(mine) {
   const {letters, people, wrote} = await api('review')
   if (visit !== mine) return
   const again = () => { visit === mine && reviewPage(mine) }
-  const decide = (l, yes) => () => attempt(async () => { await api('decide', {id: l.id, yes}); again() })
+  const decide = (l, yes) => () => attempt(async () => { await api('decide', {id: l.id, yes}); me = await api('me'); menu(); again() })
   const note = el('input', {required: true, maxLength: 60, placeholder: 'Who is it for? Only you see this', ariaLabel: 'Who is the invite for?'})
   const invite = el('form', {className: 'keep'}, note, el('div', {className: 'acts'}, el('button', {className: 'solid', textContent: 'Make a private link'})))
   invite.onsubmit = event => { event.preventDefault(); attempt(async () => { await api('invite', {note: note.value}); again() }) }
@@ -416,18 +418,19 @@ async function reviewPage(mine) {
         el('button', {className: 'link', textContent: 'Worried about them? See who wrote it', onclick: event => attempt(async () => { const {note, name} = await api('author', {id: l.id}); event.target.replaceWith(el('span', {textContent: `Written by ${name} (${note}).`})) })})))),
     help(), el('h2', {textContent: 'People'}), el('p', {className: 'text', textContent: `${people.filter(p => p.joined).length} of ${people.length} joined. ${wrote} wrote a letter.`}),
     el('ul', {className: 'rows'}, people.map(p => el('li', {}, el('span', {textContent: p.note + (p.joined ? '' : ', not joined yet')}),
-      el('button', {className: 'link', textContent: 'Copy link', onclick: () => attempt(async () => { await navigator.clipboard.writeText(`${location.origin}/i/${p.key}`); say('Copied. Anyone with this link gets in as them.') })})))), invite))
+      el('button', {className: 'link', textContent: 'Copy link', onclick: () => attempt(async () => { await navigator.clipboard.writeText(`${me.address || location.origin}/i/${p.key}`); say('Copied. Anyone with this link gets in as them.') })})))), invite))
 }
 
 function menu() {
   const header = document.querySelector('header')
   header.querySelectorAll('a:not(.name)').forEach(a => a.hidden = !me.joined)
-  if (me.owner && me.joined && !header.querySelector('[href="#/review"]')) header.append(el('a', {href: '#/review', textContent: 'Review'}))
+  header.querySelector('[href="#/review"]')?.remove()
+  if (me.waiting && me.joined) header.append(el('a', {href: '#/review', textContent: `Review ${me.waiting}`}))
 }
 
 function go() {
   const mine = ++visit, [, page, rest] = location.hash.match(/^#\/([a-z]*)\/?(.*)$/) || []
-  for (const a of document.querySelectorAll('header a:not(.name)')) a.toggleAttribute('aria-current', a.hash === (page?.startsWith('board') ? '#/boards' : page === 'quote' ? '#/letters' : page === 'thought' ? '' : '#/' + (page || '')))
+  for (const a of document.querySelectorAll('header a:not(.name)')) a.toggleAttribute('aria-current', a.getAttribute('href') === (page?.startsWith('board') ? '#/boards' : page === 'quote' ? '#/letters' : page === 'thought' ? '#/' : '#/' + (page || '')))
   if (!me.joined) return me.name === undefined ? main.replaceChildren(el('p', {className: 'empty', textContent: 'Kinship is by invitation for now. Open the private link you were sent.'})) : joinPage()
   attempt(() => page === 'thought' ? thoughtPage(rest, mine) : page === 'boards' ? boardsPage(mine) : page === 'board' ? boardPage(decodeURIComponent(rest), mine)
     : page === 'letters' ? lettersPage(mine) : page === 'quote' ? quotePage(decodeURIComponent(rest), mine) : page === 'you' ? youPage(mine) : page === 'review' && me.owner ? reviewPage(mine) : homePage())

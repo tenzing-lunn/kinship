@@ -1,13 +1,16 @@
-"""Kinship for several people, still on this machine only: python people.py
+"""Kinship for several people: python people.py
 
 Everyone gets a private link, which is also their key: no passwords. They have their own thoughts and boards, and can
 write back to any quote. A letter is public only after the owner (whoever runs this) approves it.
+It answers only this machine, unless it is told its web address: python people.py https://kinship.example
+Something in front of it (Tailscale, Caddy) has to receive the https traffic and pass it on.
 Everything is in people.db, apart from the notebook.db that app.py uses. The search itself is app.py's.
 """
 import json
 import pathlib
 import secrets
 import sqlite3
+import sys
 import threading
 import webbrowser
 from http.cookies import SimpleCookie
@@ -19,7 +22,8 @@ from app import now, sql
 
 ROOT = pathlib.Path(__file__).resolve().parent
 app.DB, app.PORT = ROOT / "people.db", 4320
-A_DAY = 30  # thoughts per person: each one costs about 2 cents
+A_DAY, ALL_A_DAY = 30, 100  # thoughts per person, and for everyone together: each one costs about 2 cents
+address = None  # the web address, if it has one
 SCHEMA = """
 -- choices and letters: may these train a model?
 create table if not exists people (id integer primary key, key text unique, note text, owner int default 0, name text, joined text,
@@ -72,7 +76,8 @@ def shown(result):
 def read(me, path):
     kind, _, name = path.partition("/")
     if kind == "me":
-        return {k: me[k] for k in ("name", "owner", "joined", "choices", "letters")} if me else {}
+        return {k: me[k] for k in ("name", "owner", "joined", "choices", "letters")} | (
+            {"address": address, "waiting": sql("select count(*) n from letters where state in ('waiting', 'reported')")[0]["n"]} if me["owner"] else {}) if me else {}
     if not me or not me["joined"]:
         raise LookupError(path)
     who = me["id"]
@@ -84,6 +89,8 @@ def read(me, path):
                 "boards": list(boards.values())}
     if kind == "thought":
         thought = one("select * from thoughts where id = ? and person = ?", name, who)
+        if thought["error"] and not me["owner"]:  # the details are about the owner's Claude account
+            thought["error"] = "error"
         running = thought["id"] in app.running  # before the results: the other way round could miss the last one
         results = sql("select * from results where thought = ?", name)
         for r in results:
@@ -132,6 +139,8 @@ def write(me, path, body):
         thought = text(body["thought"], 1000, "Type a thought first.")
         if sql("select count(*) n from thoughts where person = ? and at >= ?", who, now()[:10])[0]["n"] >= A_DAY:
             raise ValueError(f"That’s {A_DAY} thoughts today, which is the most for now. Come back tomorrow.")
+        if sql("select count(*) n from thoughts where at >= ?", now()[:10])[0]["n"] >= ALL_A_DAY:
+            raise ValueError("Kinship has answered all it can today. Come back tomorrow.")
         number = sql("insert into thoughts (at, text, person) values (?, ?, ?)", now(), thought, who)
         app.running.add(number)
         threading.Thread(target=app.ask, args=(number, thought), daemon=True).start()
@@ -209,7 +218,6 @@ def leave(me):
         raise ValueError("A search is still running. Try again in a moment.")
     db = sqlite3.connect(app.DB)
     try:
-        db.execute("pragma secure_delete = on")  # overwrite the text in the file, don't just unlink it
         with db:
             for query in ("delete from kept where person = ? or letter in (select id from letters where person = ?1)",
                           "delete from letters where person = ?",
@@ -219,12 +227,15 @@ def leave(me):
                 db.execute(query.replace("= ? or", "= ?1 or"), (who,))
             # a quote only they wrote to would show what they were reading
             db.execute("delete from quotes where featured is null and id not in (select quote from letters)")
+        db.execute("vacuum")  # deleted and edited text stays in the file's empty space until the file is rebuilt
     finally:
         db.close()
     return {}
 
 
 class Handler(app.Handler):
+    timeout = 30  # seconds: someone who connects and says nothing can't hold a place for ever
+
     def me(self):
         cookie = SimpleCookie(self.headers.get("Cookie", "")).get("kinship")
         found = cookie and sql("select * from people where key = ?", cookie.value)
@@ -236,7 +247,8 @@ class Handler(app.Handler):
         if self.path.startswith("/i/"):  # a private link: remember who this is, and take the key out of the address
             self.send_response(303)
             if sql("select 1 from people where key = ?", self.path[3:]):
-                self.send_header("Set-Cookie", f"kinship={self.path[3:]}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000")
+                self.send_header("Set-Cookie", f"kinship={self.path[3:]}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000"
+                                 + ("; Secure" if self.headers.get("Host") in app.hosts else ""))
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("Location", "/")
             return self.end_headers()
@@ -249,20 +261,27 @@ class Handler(app.Handler):
         def action():
             if self.headers.get("Content-Type") != "application/json":  # another site's page can't send this
                 raise ValueError("JSON only")
-            return write(self.me(), self.path[5:], json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            size = int(self.headers["Content-Length"])
+            if not 0 <= size <= 100_000:  # the longest letter is 10,000 characters
+                raise ValueError("That is too long.")
+            return write(self.me(), self.path[5:], json.loads(self.rfile.read(size)))
         self.reply(action)
 
 
-def main(engine=app.Resorted):
+def main(engine=app.Resorted, web=None):
+    global address
+    if web:
+        address = web.rstrip("/")
+        app.hosts.add(address.removeprefix("https://"))
     server = ThreadingHTTPServer(("127.0.0.1", app.PORT), Handler)
     for statement in (SCHEMA + app.SCHEMA).split(";\n"):
         sql(statement)
     if not sql("select 1 from people where owner"):
         sql("insert into people (key, note, owner) values (?, 'owner', 1)", secrets.token_urlsafe(24))
     app.engine = app.pool.submit(engine)
-    address = f"http://localhost:{app.PORT}"
-    print(f"Kinship for several people is open at {address}\nClose this window to quit.")
-    webbrowser.open(f"{address}/i/{sql('select key from people where owner')[0]['key']}")
+    here = f"http://localhost:{app.PORT}"
+    print(f"Kinship for several people is open at {address or here}\nClose this window to quit.")
+    webbrowser.open(f"{here}/i/{sql('select key from people where owner')[0]['key']}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -270,4 +289,4 @@ def main(engine=app.Resorted):
 
 
 if __name__ == "__main__":
-    main()
+    main(web=sys.argv[1] if len(sys.argv) > 1 else None)
