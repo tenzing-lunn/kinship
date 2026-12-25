@@ -52,6 +52,8 @@ For each thought, show one quote **with you** (thought the same), one **against 
 - **Pass (set 2026-12-24, before any result):** "against you" works on at least 6 of 10 and "somewhere else" on at least 5 of 10, without "with you" falling below 6 of 10.
 - If nothing in the library disagrees, say so. Never pass off a weak match as a disagreement.
 - **"Against you", first version (2026-12-24):** of the 300 quotes closest to the claim, `DeBERTa-v3-base-mnli-fever-anli` (369 MB, MIT) keeps those that clash with it, then the re-sorter picks one. Claude's own reading on 12 past thoughts: 6 real disagreements, 6 not. Not good enough yet, and it almost never says "nothing disagrees" when it should.
+- **Small language model as the judge (2026-12-24): dropped.** Qwen3-1.7B (4-bit) chose from the top 10 clashing quotes on the same 12. It scored 8, and 7 with the list reversed, against 6 now. But always picking number 2 also scores 8, it kept the same quote in only 3 of 12 when the order flipped, and it never said "none". It also wrote bad claims ("Why should I learn to paint" became "Learning to paint is a waste of time").
+- The candidates are fine and the picking is not: by Claude's reading, 11 of the 12 top-10 lists contain a real disagreement.
 - Questions and wishes have nothing to disagree with: 138 of 200 quotes "clashed" with "Why should I learn to paint". So `search.py` asks for the thought as a plain claim ("Learning to paint is worthwhile").
 
 ## Data
