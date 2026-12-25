@@ -2,6 +2,7 @@
 
   search.py "I feel lonely even around people"
   search.py --method embed -k 5 "..."
+  search.py --resort "..."      # meaning search, then a second model re-sorts the closest 100
 
 Build the index first with index.py.
 """
@@ -17,6 +18,7 @@ from tokenizers import Tokenizer
 ROOT = pathlib.Path(__file__).resolve().parent
 INDEX = ROOT / "data/index"
 MODEL = pathlib.Path.home() / ".cache/chroma/onnx_models/all-MiniLM-L6-v2/onnx"
+RESORT_MODEL = pathlib.Path.home() / ".cache/huggingface/hub/models--mixedbread-ai--mxbai-rerank-base-v1/snapshots"
 
 
 # Words too common to say what a thought is about. Ignored in BM25 queries, or "I'm" outweighs "lonely".
@@ -97,6 +99,34 @@ class Embeddings:
         return self.vectors @ self.embed([query])[0]
 
 
+class Resorter:
+    """Reads the thought and one quote together and scores the pair (a "cross-encoder").
+
+    Embeddings turn each quote into numbers before the thought exists. This compares them word against word,
+    which is far too slow for every row but takes about a second for 100.
+    """
+
+    def __init__(self):
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        folder = next(RESORT_MODEL.glob("*"))
+        self.torch = torch
+        self.tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)
+        self.model = AutoModelForSequenceClassification.from_pretrained(folder, local_files_only=True, dtype=torch.float16)
+        self.model = self.model.to("mps").eval()
+
+    def scores(self, thought, texts, batch=25):
+        out = np.zeros(len(texts), np.float32)
+        order = np.argsort([len(t) for t in texts])  # similar lengths together, so little padding is wasted
+        for start in range(0, len(texts), batch):
+            rows = order[start:start + batch]
+            pairs = self.tokenizer([thought] * len(rows), [texts[i] for i in rows], padding=True,
+                                   truncation="only_second", max_length=320, return_tensors="pt").to("mps")
+            with self.torch.inference_mode():
+                out[rows] = self.model(**pairs).logits[:, 0].float().cpu().numpy()
+        return out
+
+
 METHODS = {"bm25": BM25, "embed": Embeddings}
 
 
@@ -128,8 +158,15 @@ def main():
     parser.add_argument("thought")
     parser.add_argument("--method", choices=METHODS, help="default: both")
     parser.add_argument("-k", type=int, default=10)
+    parser.add_argument("--resort", action="store_true", help="re-sort the 100 closest by meaning")
     args = parser.parse_args()
     table = load_rows()
+    if args.resort:
+        rows = table.take(top(Embeddings().scores(args.thought), 100)).to_pylist()
+        scores = Resorter().scores(args.thought, [r["text"] for r in rows])
+        for rank, i in enumerate(top(scores, args.k), 1):
+            show(rows[i], rank, scores[i])
+        return
     for name in [args.method] if args.method else METHODS:
         scores = METHODS[name]().scores(args.thought)
         print(f"\n=== {name}")
