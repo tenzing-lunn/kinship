@@ -1,11 +1,12 @@
 """Kinship in the browser, on this machine only: python app.py
 
-Type a thought, get the three quotes, keep one on a board with a line in your own words.
+Type a thought, get the three quotes, save one to a board with a line in your own words.
 Everything you write is in notebook.db, next to this file. It is the only copy, and it is not in git.
 """
 import datetime
 import json
 import pathlib
+import random
 import sqlite3
 import threading
 import traceback
@@ -14,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
 
-from search import Judge, Resorted, describe, three
+from search import Judge, Resorted, describe, three, words
 
 ROOT = pathlib.Path(__file__).resolve().parent
 DB = ROOT / "notebook.db"
@@ -24,10 +25,19 @@ create table if not exists thoughts (id integer primary key, at text, text text,
 create table if not exists results (id integer primary key, thought int, job text, text text, who text, url text,
                                     claim text, verdict text, unique (thought, job));
 create table if not exists kept (id integer primary key, at text, result int, line text, board text, removed int default 0);
+create table if not exists lists (thought int, job text, quotes text, directions text, picked int, other int, first text,
+                                  choice text, chosen text, primary key (thought, job));
 create table if not exists opened (at text, board text);  -- does anyone come back to a board?
 """
-ONE_KEPT = """select kept.id, kept.at, kept.line, kept.board, r.id result, r.job, r.text, r.who, r.url, t.id thought, t.text thought_text
-              from kept join results r on r.id = kept.result join thoughts t on t.id = r.thought where not removed"""
+# lists: every quote Claude chose from, best match first, so the ones that lost are kept too. picked and other are places
+# in that list: Claude's pick, and the quote shown beside it if there was one. first says which of the two was on top.
+# choice is what the person tapped: picked, other or neither.
+ONE_KEPT = """select kept.id, kept.at, kept.line, kept.board, r.id result, r.job, t.id thought, t.text thought_text,
+                     coalesce(o.value ->> 'text', r.text) text, coalesce(o.value ->> 'who', r.who) who,
+                     case when o.value is null then r.url else o.value ->> 'url' end url
+              from kept join results r on r.id = kept.result join thoughts t on t.id = r.thought
+              left join lists l on l.thought = r.thought and l.job = r.job and l.choice = 'other'
+              left join json_each(l.quotes) o on o.key = l.other where not removed"""
 
 pool = ThreadPoolExecutor()
 engine = None  # a future: the models take about 10 seconds to load, and boards should not wait for them
@@ -51,10 +61,35 @@ def now():
     return datetime.datetime.now().isoformat(timespec="seconds")
 
 
+def rival(rows, row):
+    """The best match in the list that isn't Claude's pick, or the same quote again from another page."""
+    said = set(words(row["text"]))
+    for i, r in enumerate(rows):
+        other = set(words(r["text"]))
+        if len(said & other) < 0.6 * min(len(said), len(other)):
+            return i
+
+
 def ask(number, thought):
     """Find the three quotes, saving each as it is found. The page asks for them once a second, so closing the tab
     or reloading loses nothing."""
-    def found(job, row, claim=None):
+    pair_from = random.randrange(3)  # one spot per thought shows two quotes: this one, or the next that has two
+    paired, shown = False, set()
+
+    def found(job, row, claim=None, rows=(), directions=None):
+        nonlocal paired
+        picked = other = None
+        if row and rows:
+            picked = [r["id"] for r in rows].index(row["id"])
+            if not paired and ["with", "against", "elsewhere"].index(job) >= pair_from:
+                other = rival(rows, row)
+        if other is not None:
+            paired = True
+            shown.add(rows[other]["id"])
+        if job != "closest":  # before the result, so the page never sees a result without its pair
+            sql("insert into lists (thought, job, quotes, directions, picked, other, first) values (?, ?, ?, ?, ?, ?, ?)",
+                number, job, json.dumps([{"id": r["id"], "text": r["text"], "who": describe(r), "url": r["url"]} for r in rows]),
+                json.dumps(directions), picked, other, random.choice(["picked", "other"]))
         text, who, url = (row["text"], describe(row), row["url"]) if row else (None, None, None)
         sql("insert into results (thought, job, text, who, url, claim) values (?, ?, ?, ?, ?, ?)",
             number, job, text, who, url, claim)
@@ -64,8 +99,8 @@ def ask(number, thought):
         with one_at_a_time:
             search = engine.result()
             close = [row for row, _ in search.search(thought, 10)]
-            for job, row, claim in three(search, Judge(), pool, thought, close):
-                found(job, row, claim)
+            for answer in three(search, Judge(), pool, thought, close, shown=shown):
+                found(*answer)
     except Exception as error:  # signed out, offline, out of credit: say so in the page, don't lose the thought
         traceback.print_exc()
         sql("update thoughts set error = ? where id = ?", str(error)[:300], number)
@@ -73,6 +108,16 @@ def ask(number, thought):
             found("closest", close[0])
     finally:
         running.discard(number)
+
+
+def pair(result):
+    """The two quotes to choose between, in the order they are shown, or None."""
+    rows = sql("select * from lists where thought = ? and job = ? and other is not null", result["thought"], result["job"])
+    if not rows:
+        return None
+    quotes = json.loads(rows[0]["quotes"])
+    order = ["picked", "other"] if rows[0]["first"] == "picked" else ["other", "picked"]
+    return {"choice": rows[0]["choice"], "quotes": [quotes[rows[0][name]] | {"name": name} for name in order]}
 
 
 def read(path):
@@ -84,7 +129,7 @@ def read(path):
     if kind == "thought":
         thought = sql("select * from thoughts where id = ?", name)[0]
         return thought | {"running": thought["id"] in running,
-                          "results": sql("select * from results where thought = ?", name),
+                          "results": [r | {"pair": pair(r)} for r in sql("select * from results where thought = ?", name)],
                           "kept": sql(ONE_KEPT + " and t.id = ?", name)}
     if kind == "board":
         sql("insert into opened values (?, ?)", now(), name)
@@ -103,6 +148,13 @@ def write(path, body):
         return {"id": number}
     if path == "verdict":
         sql("update results set verdict = ? where id = ?", body["verdict"], body["result"])
+    elif path == "choose":
+        if body["choice"] not in ("picked", "other", "neither"):
+            raise ValueError("Choose one of the two, or neither.")
+        if sql("select 1 from kept where result = ?", body["result"]):  # the board shows the chosen quote
+            raise ValueError("This one is saved to a board, so the choice can’t change.")
+        sql("""update lists set choice = ?, chosen = ? where other is not null
+               and (thought, job) = (select thought, job from results where id = ?)""", body["choice"], now(), body["result"])
     elif path == "remove":
         sql("update kept set removed = ? where id = ?", int(body["removed"]), body["id"])
     elif path == "keep":

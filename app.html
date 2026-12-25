@@ -56,6 +56,8 @@ blockquote.long { font-size: 17px; line-height: 1.5; }
 .source { font-size: 14px; margin-top: 12px; overflow-wrap: anywhere; }
 .arrive blockquote { animation: ink 900ms cubic-bezier(.16, 1, .3, 1); }
 @keyframes ink { from { clip-path: inset(0 0 100% 0); filter: blur(5px); } to { clip-path: inset(0 0 -10% 0); filter: blur(0); } }
+.option { margin-top: 12px; } .option + .option { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.option .acts { margin-top: 12px; }
 .waiting p { font: italic 400 19px/1.45 var(--them); margin-top: 12px; animation: breathe 2.4s ease-in-out infinite alternate; }
 @keyframes breathe { to { opacity: .62; } }
 .none { margin-top: 12px; }
@@ -140,9 +142,9 @@ function keepForm(start, submit, cancel) {
   const line = el('textarea', {rows: 3, required: true, value: start.line || ''})
   const board = el('input', {list: 'boards', required: true, value: start.board || lastBoard, autocomplete: 'off'})
   const form = el('form', {className: 'keep'},
-    el('label', {}, 'Why keep it? In your own words', line),
+    el('label', {}, 'Why save it? In your own words', line),
     el('label', {}, 'Board: what are you working out?', board),
-    el('div', {className: 'acts'}, el('button', {className: 'solid', textContent: 'Keep it'}), el('button', {type: 'button', textContent: 'Cancel', onclick: cancel})))
+    el('div', {className: 'acts'}, el('button', {className: 'solid', textContent: 'Save to board'}), el('button', {type: 'button', textContent: 'Cancel', onclick: cancel})))
   form.onsubmit = event => { event.preventDefault(); attempt(async () => { await submit({line: line.value, board: board.value}); lastBoard = board.value.trim(); loadBoards() }) }
   setTimeout(() => line.focus())
   return form
@@ -176,20 +178,30 @@ async function homePage() {
 }
 
 function fillVoice(slot, r, kept) {
+  let again
   slot.replaceChildren(el('h2', {textContent: TITLE[r.job]}))
   if (r.claim) slot.append(el('p', {className: 'claim', textContent: `If you believe: ${r.claim}`}))
   if (!r.text) return slot.append(el('p', {className: 'none', textContent: r.job === 'against' && !r.claim ? 'There’s no claim in this to argue with. Try saying what you believe.' : NONE[r.job]}))
-  slot.append(...quote(r))
+  if (r.pair) {
+    const choose = choice => attempt(async () => { await api('choose', {result: r.id, choice}); r.pair.choice = choice; fillVoice(slot, r, kept) })
+    if (!r.pair.choice) return slot.append(el('p', {className: 'claim', textContent: 'Two this time. Which one hits?'}),
+      ...r.pair.quotes.map(q => el('div', {className: 'option'}, ...quote(q),
+        el('div', {className: 'acts'}, el('button', {className: 'pill', textContent: 'This one', onclick: () => choose(q.name)})))),
+      el('div', {className: 'acts'}, el('button', {className: 'link', textContent: 'Neither', onclick: () => choose('neither')})))
+    again = el('button', {className: 'link', textContent: 'See both again', onclick: () => fillVoice(slot, {...r, pair: {...r.pair, choice: null}}, kept)})
+    if (r.pair.choice === 'neither') return slot.append(el('p', {className: 'none', textContent: 'You said neither one hit.'}), el('div', {className: 'acts'}, again))
+  }
+  slot.append(...quote(r.pair?.quotes.find(q => q.name === r.pair.choice) || r))
   // Only the two buttons change: redrawing the whole slot could close a form that is being typed in.
   const verdict = answer => el('button', {className: 'pill small', textContent: answer === 'yes' ? 'Yes' : 'No', ariaPressed: String(r.verdict === answer), onclick: event => attempt(async () => {
     const next = r.verdict === answer ? null : answer, pair = event.target.parentNode.querySelectorAll('button')
     await api('verdict', {result: r.id, verdict: next})
     r.verdict = next
     pair.forEach((button, i) => button.ariaPressed = String(next === ['yes', 'no'][i])) })})
-  const did = r.job !== 'closest' && el('span', {className: 'did'}, 'Did its job?', verdict('yes'), verdict('no'))
+  const did = again || r.job !== 'closest' && el('span', {className: 'did'}, 'Did its job?', verdict('yes'), verdict('no'))
   if (kept) return slot.append(el('div', {className: 'yours'}, el('p', {textContent: kept.line}),
-    el('p', {className: 'source', style: 'font-size:14px;font-weight:500'}, 'Kept on ', el('a', {href: boardLink(kept.board), textContent: kept.board}))), el('div', {className: 'acts'}, did))
-  const acts = el('div', {className: 'acts'}, el('button', {className: 'pill', textContent: 'Keep', onclick: () =>
+    el('p', {className: 'source', style: 'font-size:14px;font-weight:500'}, 'Saved to ', el('a', {href: boardLink(kept.board), textContent: kept.board}))), again ? '' : el('div', {className: 'acts'}, did))
+  const acts = el('div', {className: 'acts'}, el('button', {className: 'pill', textContent: 'Save to board', onclick: () =>
     acts.replaceWith(keepForm({}, async values => {
       const {id} = await api('keep', {result: r.id, ...values})
       fillVoice(slot, r, {id, ...values, board: values.board.trim().replace(/\s+/g, ' ')})
@@ -235,8 +247,8 @@ async function boardsPage(mine) {
   const {boards} = await loadBoards()
   if (visit !== mine) return
   main.replaceChildren(boards.length ? el('div', {className: 'boards'}, boards.map(b => el('a', {href: boardLink(b.board)},
-    el('h2', {textContent: b.board}), el('div', {}, el('p', {textContent: b.line}), el('p', {className: 'quiet', textContent: `${b.count} kept, last on ${day(b.at)}`})))))
-    : el('p', {className: 'empty'}, 'No boards yet. ', el('a', {href: '#/', textContent: 'Bring a thought'}), ', keep a quote that changes something, and say why. That starts one.'))
+    el('h2', {textContent: b.board}), el('div', {}, el('p', {textContent: b.line}), el('p', {className: 'quiet', textContent: `${b.count} saved, last on ${day(b.at)}`})))))
+    : el('p', {className: 'empty'}, 'No boards yet. ', el('a', {href: '#/', textContent: 'Bring a thought'}), ', save a quote that changes something, and say why. That starts one.'))
 }
 
 async function boardPage(name, mine) {

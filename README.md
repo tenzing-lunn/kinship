@@ -65,19 +65,20 @@ For each thought, show one quote **with you** (thought the same), one **against 
 - Questions and wishes have nothing to disagree with: 138 of 200 quotes "clashed" with "Why should I learn to paint". It needs a plain claim ("Learning to paint is worthwhile").
 
 ## Milestone 4 (current): use it for a week
-A local app, asked for by Tenzing on 2026-12-24, ahead of the milestone 3 retest: type a thought, get the three quotes, keep one on a board. Double-click `Kinship.command`.
+A local app, asked for by Tenzing on 2026-12-24, ahead of the milestone 3 retest: type a thought, get the three quotes, save one to a board. Double-click `Kinship.command`.
 
-- Keeping a quote needs a line in your own words. That line is the point, not the quote.
-- Everything typed is saved in `notebook.db` on this Mac: thoughts, quotes, yes/no answers, lines, boards, and when each board was opened. It is not in git and has no other copy.
+- Saving a quote needs a line in your own words. That line is the point, not the quote.
+- Everything typed is saved in `notebook.db` on this Mac: thoughts, quotes, yes/no answers, lines, boards, when each board was opened, and (since 2026-12-25) every quote Claude chose from. It is not in git and has no other copy.
 - **The milestone 3 retest happens here:** the first 10 thoughts typed in the app that weren't used before, judged with "Did its job?". Same pass rule. No quote shown counts as a miss, as in the first test.
+- **Two quotes in one spot (added 2026-12-25, before any were judged):** one spot per thought shows Claude's pick and the best other match from its list, unlabelled, in random order. "Which one hits?" replaces "Did its job?" there. For the retest only choosing Claude's pick counts as a hit; the other quote or "neither" is a miss. That is stricter than yes/no, so report how many misses came from it.
 - **Pass (set 2026-12-24, before any use):** within 7 days of the first thought, Tenzing goes back to a board on a later day than they last added to it, without being reminded.
 - Not in it: art, music, accounts, sharing, or boards that change what the search finds.
 - Fixed on the way: the same quote could be both "with you" and "somewhere else".
 
-## Next: a version other people can use (proposed 2026-12-25, not started)
+## Next: a version other people can use (proposed 2026-12-25, step 1 built)
 Tenzing wants people to experiment with it, and it should improve from their choices. The details below are Claude's proposal. Nothing here goes online before the milestone 4 week ends (2027-01-01).
 
-1. **On this Mac first:** save every list Claude picks from, not only the winner; show one of the three spots as two unlabelled quotes and ask which one hits, or neither; rename "Keep" to "Save to board".
+1. **On this Mac first (built 2026-12-25):** save every list Claude picks from, not only the winner; show one of the three spots as two unlabelled quotes and ask which one hits, or neither; rename "Keep" to "Save to board".
 2. **Letters, tested without code:** give about 10 people one quote and ask each to write back. If fewer than 5 write, or nobody wants to read the others, don't build it.
 3. **Online, by invite:** private accounts, separate consent for training, deletion, and letters if step 2 worked. Take BookSum out first and check the rights to the quotes.
 4. **Learning:** first a person's own taste, then a re-sorter trained on choices from people who agreed. A new model goes live only if it beats the old one on choices it has never seen.

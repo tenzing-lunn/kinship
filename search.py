@@ -299,26 +299,31 @@ without having it explained, and end up somewhere new. Not one that says their t
 obvious advice, or merely disagrees. If none does, answer 0: showing nothing is better than a random quote.""", rows)
 
 
-def three(engine, judge, pool, thought, close, claim=None):
-    """The three quotes, each as soon as it is found: (job, row or None, the claim it argues with).
-    close: the closest rows to the thought. Questions that need no search first are asked while the others run."""
+def three(engine, judge, pool, thought, close, claim=None, shown=None):
+    """The three quotes, each as soon as it is found: (job, row or None, the claim it argues with, the rows Claude
+    chose from, the directions those rows came from).
+    close: the closest rows to the thought. Questions that need no search first are asked while the others run.
+    shown: ids that can't be used again. The caller may add to it between quotes."""
     ally = pool.submit(judge.ally, thought, close)
     directions = pool.submit(judge.directions, thought)
     claimed = pool.submit(lambda: claim or judge.claim(thought))
-    shown = set()  # one quote never gets two jobs
+    shown = set() if shown is None else shown  # one quote never gets two jobs
 
     def pick(job, choose, about, rows):
         rows = [r for r in rows if r["id"] not in shown]
         row = choose(about, rows) if rows else None
         shown.update([row["id"]] if row else [])
-        return job, row
+        return job, row, rows
 
     ally = ally.result()
     shown.update([ally["id"]] if ally else [])
-    yield "with", ally, None
+    yield "with", ally, None, close, None
     claim = claimed.result()
-    yield *pick("against", judge.opponent, claim, engine.against(claim) if claim else []), claim
-    yield *pick("elsewhere", judge.leap, thought, engine.elsewhere(directions.result() or [])), None
+    job, row, rows = pick("against", judge.opponent, claim, engine.against(claim) if claim else [])
+    yield job, row, claim, rows, None
+    directions = directions.result() or []
+    job, row, rows = pick("elsewhere", judge.leap, thought, engine.elsewhere(directions))
+    yield job, row, None, rows, directions
 
 
 class Plain:
@@ -351,7 +356,7 @@ def main():
         empty = {"with": "Nothing close to this thinks the same.", "against": "Nothing close to this disagrees with you.",
                  "elsewhere": "Found nowhere worth sending you."}
         titles = {"with": "With you", "against": "Against you", "elsewhere": "Somewhere else"}
-        for rank, (job, row, believed) in enumerate(three(engine, judge, pool, thought, close, claim), 1):
+        for rank, (job, row, believed, *_) in enumerate(three(engine, judge, pool, thought, close, claim), 1):
             print(f"\n{titles[job]}")
             if believed:
                 print(f"    if you believe: {believed}")
