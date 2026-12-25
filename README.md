@@ -43,6 +43,16 @@ Take the 100 closest quotes, have a small local model read each one next to the 
 - **Result (2026-12-24): passed.** Blind, on 10 new thoughts: re-sorting won 5, lost 0, tied 5. Two of the ties were "neither list is good" (Norwegian goats, manners are dying). `search.py` now stays open: about 7 seconds to start, then 1 to 2 seconds a thought (slowest 3.5 of 20). It uses about 1.4 GB of memory while open.
 - `search.py` shows 3 quotes (Tenzing, 2026-12-24): ten padded the good ones with weak ones. Add `-k 10` for more.
 
+## Milestone 3 (current): three quotes, three jobs
+For each thought, show one quote **with you** (thought the same), one **against you** (would disagree) and one **somewhere else** (starts from your thought and goes in a direction you had not considered). Still a command line.
+
+- Build in that order: "with you" is today's top result, "against you" needs a model that judges agreement, "somewhere else" comes last because it is a matter of taste.
+- Past thoughts are for building only.
+- **Test:** 10 new thoughts. Tenzing says yes or no to each quote doing its job.
+- **Pass (set 2026-12-24, before any result):** "against you" works on at least 6 of 10 and "somewhere else" on at least 5 of 10, without "with you" falling below 6 of 10.
+- If nothing in the library disagrees, say so. Never pass off a weak match as a disagreement.
+- Open question: many thoughts are questions or wishes ("I want to live by the sea"), and it is not obvious what disagreeing with those means.
+
 ## Data
 Read-only from `../design-library/index/library.parquet` (columns are in that folder's README). Never copy it into git.
 
