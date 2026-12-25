@@ -118,6 +118,8 @@ Read-only from `../design-library/index/library.parquet` (columns are in that fo
 - `wikiquote`: 825,394 extracted lines. Noisy: includes film and TV dialogue, some non-English text, and `creator` is the page title, which can be a work or a topic instead of a person.
 - `booksum`: 12,515 section summaries, mostly of classic literature. Good for "not alone", weak for "arsenal". The text belongs to the study-guide sites: personal use only, never publish it.
 
+The real test thoughts are private. Where a result here names one, the wording has been swapped for a similar made-up example.
+
 ## Limits
 - Similarity is not agreement. Embeddings put "I love solitude" near "I hate solitude", so modes 2 and 3 need a separate step that judges the relationship.
 - "Divergent" can only mean "nothing in this library is close". It never proves originality.
