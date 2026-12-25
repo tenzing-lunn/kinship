@@ -40,6 +40,7 @@ Take the 100 closest quotes, have a small local model read each one next to the 
 - **Pass (set 2026-12-24, before any result):** re-sorting wins on at least 4 more thoughts than it loses, and a search still takes under 10 seconds.
 - **Fail:** keep the plain search.
 - Limit: it can only move up quotes already in the 100.
+- **Result (2026-12-24): quality passes, speed not yet.** Blind, on 10 new thoughts: re-sorting won 5, lost 0, tied 5. A search takes 9 to 10 seconds, almost all of it startup, and one run took 28 when memory was tight. Two of the ties were "neither list is good" (Norwegian goats, manners are dying).
 
 ## Data
 Read-only from `../design-library/index/library.parquet` (columns are in that folder's README). Never copy it into git.
