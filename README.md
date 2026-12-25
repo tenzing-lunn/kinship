@@ -19,7 +19,7 @@ Open question: how to measure quality. A cited source is a first idea, but it sh
 
 Longer term: a personal inspiration library built on Tenzing's own picks, and a model that learns taste from them.
 
-## Milestone 1: does "not alone" work?
+## Milestone 1 (passed 2026-12-24): does "not alone" work?
 A command-line search over quotes and book summaries. Nothing else: no UI, no accounts, no modes 2 or 3.
 
 - Input: a thought in plain words. Output: the top 10 matches with text, person or work, and link.
@@ -31,6 +31,15 @@ A command-line search over quotes and book summaries. Nothing else: no UI, no ac
 - **Blind check on 10 new thoughts (2026-12-24): 7 of 10 in the top 5, 8 of 10 in the top 10**, embeddings only. Tenzing judged every quote without knowing which version found it. Supports the pass, but 10 is a small sample and the yeses were generous.
 - **Second model tried and dropped (2026-12-24):** mixing in `bge-small-en-v1.5` tied 8 to 8 in the top 10; the rule, set beforehand, needed 2 more. It found slightly more liked quotes (35 to 30). See `compare.py`.
 - **Main weakness:** it matches the topic and loses the qualifier. "Easter in norway" found Easter and Norway but never both; "how to listen patiently" lost "patiently".
+
+## Milestone 2 (current): does re-sorting keep the whole thought?
+Take the 100 closest quotes, have a small local model read each one next to the thought, and re-sort them. Still a command line, still only "not alone".
+
+- Past thoughts are for building only; they are too well studied to be a fair test.
+- **Test:** 10 new thoughts. For each, Tenzing sees the top 5 before and after re-sorting, unlabelled, and picks the better five or "same".
+- **Pass (set 2026-12-24, before any result):** re-sorting wins on at least 4 more thoughts than it loses, and a search still takes under 10 seconds.
+- **Fail:** keep the plain search.
+- Limit: it can only move up quotes already in the 100.
 
 ## Data
 Read-only from `../design-library/index/library.parquet` (columns are in that folder's README). Never copy it into git.
