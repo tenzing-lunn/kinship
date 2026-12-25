@@ -6,6 +6,8 @@ The thesis comes from James Baldwin: people read and find out that their sufferi
 
 **"We are building a divergent search engine."** (Tenzing, 2026-12-23)
 
+**A Pinterest for your brain.** Bring a thought. Meet someone who shares it, someone who'd fight it, and someone who takes it somewhere new. Keep what changes you, and say why. (Tenzing's idea, 2026-12-24)
+
 A result has to do two things:
 1. **Resonate:** the quote says what you are thinking or feeling.
 2. **Help:** if you went on to read what it comes from, it would improve your outcome. That can be a book, article, newspaper piece, essay or anything else of literary substance and good quality.
