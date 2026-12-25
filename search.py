@@ -5,8 +5,8 @@
   search.py "Why should I learn to paint" --claim "Learning to paint is worthwhile"    # word the claim yourself
   search.py --method embed -k 5 "..."     # one plain method, without re-sorting
 
-Shows one quote with you, one against you and one somewhere else. The last two send the thought and up to
-22 Wikiquote quotes to Claude. Everything else runs on this machine.
+Shows one quote with you, one against you and one somewhere else. The search runs on this machine. Claude picks,
+so the thought and up to 32 Wikiquote quotes are sent to it.
 Build the index first with index.py.
 """
 import argparse
@@ -205,6 +205,7 @@ class Resorted:
 
     def search(self, thought, k):
         rows = self.table.take(self.closest(thought)).to_pylist()
+        rows = [r for r in rows if r["kind"] != "summary"]  # these go to Claude: see against()
         scores = self.resorter.scores(thought, [r["text"] for r in rows])
         return [(rows[i], scores[i]) for i in top(scores, k)]
 
@@ -275,6 +276,14 @@ the search would match the image ("hammer", "river") instead of the idea.""",
                           "number", {"type": "integer"})
         return rows[number - 1] if number and 1 <= number <= len(rows) else None
 
+    def ally(self, thought, rows):
+        return self.pick(f"""Someone typed this thought into a quote search: <thought>{thought}</thought>
+
+Which quote below would make them feel "someone else has thought exactly this"? The speaker has to be in the same \
+place: sharing the belief, wanting the same thing, or asking (or answering) the same question. It must fit the \
+specific point of the thought, not only its topic, and must not mock it or argue with it. If several fit, pick the \
+one that says it best. If none does, answer 0: showing nothing is better than a quote that is only on the same topic.""", rows)
+
     def opponent(self, claim, rows):
         return self.pick(f"""Someone believes this: <claim>{claim}</claim>
 
@@ -306,10 +315,8 @@ def main():
     parser.add_argument("thought", nargs="?", help="leave out to keep typing thoughts")
     parser.add_argument("--claim", help="the thought as a plain claim, to find someone who disagrees with it")
     parser.add_argument("--method", choices=METHODS, help="one plain search, without re-sorting")
-    parser.add_argument("-k", type=int, default=3, help="how many quotes to show")
+    parser.add_argument("-k", type=int, default=3, help="how many quotes to show with --method")
     args = parser.parse_args()
-    if not args.method and args.k < 3:
-        parser.error("-k must be at least 3: one quote each with you, against you and somewhere else")
     if not args.thought:
         print("Loading, about 10 seconds...", flush=True)
     if args.method:
@@ -318,20 +325,29 @@ def main():
         import anthropic
         engine, judge, pool = Resorted(), Judge(), ThreadPoolExecutor()
 
-    def ask_claude(thought, claim, directions):
+    def ask_claude(thought, claim, close):
+        """The three quotes. Each question that needs no search first is asked while the others run."""
+        ally = pool.submit(judge.ally, thought, close)
+        directions = pool.submit(judge.directions, thought)
+        claim = claim or judge.claim(thought)
+        print("\nWith you")
+        if row := ally.result():
+            show(row, 1)
+        else:
+            print("    Nothing close to this thinks the same.")
         print("\nAgainst you")
-        if claim := claim or judge.claim(thought):
+        if claim:
             print(f"    if you believe: {claim}")
             rows = engine.against(claim)
             if rows and (row := judge.opponent(claim, rows)):
-                show(row, args.k - 1)
+                show(row, 2)
             else:
                 print("    Nothing close to this disagrees with you.")
         else:
             print("    There is no claim in this to disagree with.")
         print("\nSomewhere else")
         if row := judge.leap(thought, engine.elsewhere(directions.result() or [])):
-            show(row, args.k)
+            show(row, 3)
         else:
             print("    Found nowhere worth sending you.")
 
@@ -340,14 +356,12 @@ def main():
             for rank, (row, score) in enumerate(engine.search(thought, args.k), 1):
                 show(row, rank, score)
             return
-        directions = pool.submit(judge.directions, thought)  # Claude thinks while the first search runs
-        print("\nWith you")
-        for rank, (row, score) in enumerate(engine.search(thought, args.k - 2), 1):
-            show(row, rank, score)
+        close = engine.search(thought, 10)
         try:
-            ask_claude(thought, claim, directions)
+            ask_claude(thought, claim, [r for r, _ in close])
         except (anthropic.AnthropicError, TypeError) as error:  # the SDK raises TypeError when nobody is signed in
-            print(f"    Could not ask Claude: {error}")
+            print(f"\nCould not ask Claude: {error}\nThe closest quote without it:")
+            show(close[0][0], 1)
 
     if args.thought:
         return answer(args.thought, args.claim)

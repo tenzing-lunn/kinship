@@ -41,7 +41,7 @@ Take the 100 closest quotes, have a small local model read each one next to the 
 - **Fail:** keep the plain search.
 - Limit: it can only move up quotes already in the 100.
 - **Result (2026-12-24): passed.** Blind, on 10 new thoughts: re-sorting won 5, lost 0, tied 5. Two of the ties were "neither list is good" (Norwegian goats, manners are dying). `search.py` now stays open: about 7 seconds to start, then 1 to 2 seconds a thought (slowest 3.5 of 20). It uses about 1.4 GB of memory while open.
-- `search.py` shows 3 quotes (Tenzing, 2026-12-24): ten padded the good ones with weak ones. Add `-k 10` for more.
+- `search.py` shows 3 quotes (Tenzing, 2026-12-24): ten padded the good ones with weak ones. `-k 10` still works with `--method`.
 
 ## Milestone 3 (current): three quotes, three jobs
 For each thought, show one quote **with you** (thought the same), one **against you** (would disagree) and one **somewhere else** (starts from your thought and goes in a direction you had not considered). Still a command line.
@@ -57,6 +57,7 @@ For each thought, show one quote **with you** (thought the same), one **against 
 - **Claude picks instead (Tenzing, 2026-12-24).** `claude-opus-5-6` words the thought as a claim, then picks from the 10 quotes or says none fit. This sends the thought and those quotes to Anthropic; everything else stays local, and BookSum text is never sent. On the same 12 lists: 10 right, 10 with the lists reversed, and the same quote both ways in all 12 (always picking number 2 gets 8). The key was Claude's own reading, so only Tenzing's blind test counts. Known miss: on "I always take on too much" it picked a quote instead of saying none fit. Costs about 1 cent and takes 7 to 13 seconds a thought.
 - **"Somewhere else" (2026-12-24):** Claude names 4 directions the thought could lead, the local search finds 3 quotes for each, and Claude picks the best leap or none. The directions must be literal: poetic ones made the search match the image ("a hammer has a purpose" found "everything looks like a nail"). With all three quotes: about 2 cents and 10 to 14 seconds a thought. It gave a quote on all 17 past thoughts tried, so "found nowhere" is unproven.
 - **First test on 10 new thoughts (2026-12-24): not passed.** Graded by Claude at Tenzing's word, so not blind; Tenzing can overrule any grade. "With you" 5 of 10 (needs 6), "against you" 5 (needs 6; it showed no quote on 3), "somewhere else" 10 (needs 5). "With you" is the only one still picked by the local re-sorter. These 10 are now used up: a retest needs 10 new ones.
+- **Fix (2026-12-24):** Claude now picks "with you" too, from the 10 closest, or says nothing fits. On 20 used thoughts it changed 13 picks, kept 5 and dropped 2. Book summaries are left out because BookSum text can't be sent; none were among the 10 nearest quotes for those 20 thoughts.
 - Questions and wishes have nothing to disagree with: 138 of 200 quotes "clashed" with "Why should I learn to paint". It needs a plain claim ("Learning to paint is worthwhile").
 
 ## Data
