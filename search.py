@@ -195,7 +195,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("thought", nargs="?", help="leave out to keep typing thoughts")
     parser.add_argument("--method", choices=METHODS, help="one plain search, without re-sorting")
-    parser.add_argument("-k", type=int, default=10)
+    parser.add_argument("-k", type=int, default=3, help="how many quotes to show")
     args = parser.parse_args()
     if not args.thought:
         print("Loading, about 10 seconds...", flush=True)

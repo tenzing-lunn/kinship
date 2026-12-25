@@ -41,6 +41,7 @@ Take the 100 closest quotes, have a small local model read each one next to the 
 - **Fail:** keep the plain search.
 - Limit: it can only move up quotes already in the 100.
 - **Result (2026-12-24): passed.** Blind, on 10 new thoughts: re-sorting won 5, lost 0, tied 5. Two of the ties were "neither list is good" (Norwegian goats, manners are dying). `search.py` now stays open: about 7 seconds to start, then 1 to 2 seconds a thought (slowest 3.5 of 20). It uses about 1.4 GB of memory while open.
+- `search.py` shows 3 quotes (Tenzing, 2026-12-24): ten padded the good ones with weak ones. Add `-k 10` for more.
 
 ## Data
 Read-only from `../design-library/index/library.parquet` (columns are in that folder's README). Never copy it into git.
