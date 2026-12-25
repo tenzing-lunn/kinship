@@ -32,7 +32,7 @@ A command-line search over quotes and book summaries. Nothing else: no UI, no ac
 - **Second model tried and dropped (2026-12-24):** mixing in `bge-small-en-v1.5` tied 8 to 8 in the top 10; the rule, set beforehand, needed 2 more. It found slightly more liked quotes (35 to 30). See `compare.py`.
 - **Main weakness:** it matches the topic and loses the qualifier. "Easter in norway" found Easter and Norway but never both; "how to listen patiently" lost "patiently".
 
-## Milestone 2 (current): does re-sorting keep the whole thought?
+## Milestone 2 (passed 2026-12-24): does re-sorting keep the whole thought?
 Take the 100 closest quotes, have a small local model read each one next to the thought, and re-sort them. Still a command line, still only "not alone".
 
 - Past thoughts are for building only; they are too well studied to be a fair test.
@@ -40,7 +40,7 @@ Take the 100 closest quotes, have a small local model read each one next to the 
 - **Pass (set 2026-12-24, before any result):** re-sorting wins on at least 4 more thoughts than it loses, and a search still takes under 10 seconds.
 - **Fail:** keep the plain search.
 - Limit: it can only move up quotes already in the 100.
-- **Result (2026-12-24): quality passes, speed not yet.** Blind, on 10 new thoughts: re-sorting won 5, lost 0, tied 5. A search takes 9 to 10 seconds, almost all of it startup, and one run took 28 when memory was tight. Two of the ties were "neither list is good" (Norwegian goats, manners are dying).
+- **Result (2026-12-24): passed.** Blind, on 10 new thoughts: re-sorting won 5, lost 0, tied 5. Two of the ties were "neither list is good" (Norwegian goats, manners are dying). `search.py` now stays open: about 7 seconds to start, then 1 to 2 seconds a thought (slowest 3.5 of 20). It uses about 1.4 GB of memory while open.
 
 ## Data
 Read-only from `../design-library/index/library.parquet` (columns are in that folder's README). Never copy it into git.
@@ -61,6 +61,7 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requi
 .venv/bin/python sample.py 20        # read random kept rows; add "dropped" for the rejects
 .venv/bin/python index.py            # both search indexes, about 10-15 min; add 50000 for a quick subset
 .venv/bin/python test_search.py      # check both searches against slow, obvious versions
+.venv/bin/python search.py            # type thoughts one after another, q to stop
 .venv/bin/python search.py "your thought"
 .venv/bin/python score.py            # judge each method's top 5, blind; q stops, run again to continue
 ```

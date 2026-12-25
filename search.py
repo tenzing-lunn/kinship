@@ -1,8 +1,8 @@
-"""Type a thought, get the closest quotes and book passages from each search method.
+"""Type a thought, get the closest quotes and book passages.
 
+  search.py                     # stays open: type one thought after another, q to stop
   search.py "I feel lonely even around people"
-  search.py --method embed -k 5 "..."
-  search.py --resort "..."      # meaning search, then a second model re-sorts the closest 100
+  search.py --method embed -k 5 "..."     # one plain method, without re-sorting
 
 Build the index first with index.py.
 """
@@ -109,7 +109,8 @@ class Resorter:
 
     def __init__(self):
         import torch
-        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer, logging
+        logging.disable_progress_bar()
         folder = next(RESORT_MODEL.glob("*"))
         self.torch = torch
         self.tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)
@@ -154,27 +155,67 @@ def show(row, rank, score):
     print(f"{rank:>2}. [{score:.2f}] {row['text']}\n      {describe(row)}\n      {row['url'] or 'no link'}")
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("thought")
-    parser.add_argument("--method", choices=METHODS, help="default: both")
-    parser.add_argument("-k", type=int, default=10)
-    parser.add_argument("--resort", action="store_true", help="re-sort the 100 closest by meaning")
-    args = parser.parse_args()
-    table = load_rows()
-    if args.resort:
+class Resorted:
+    """The default search: the 100 closest by meaning, re-sorted by a model that reads each one next to the thought."""
+
+    def __init__(self):
         with ThreadPoolExecutor() as pool:  # loading the model and reading the index take seconds each, so overlap them
             resorter = pool.submit(Resorter)
-            rows = table.take(top(Embeddings().scores(args.thought), 100)).to_pylist()
-        scores = resorter.result().scores(args.thought, [r["text"] for r in rows])
-        for rank, i in enumerate(top(scores, args.k), 1):
-            show(rows[i], rank, scores[i])
-        return
-    for name in [args.method] if args.method else METHODS:
-        scores = METHODS[name]().scores(args.thought)
-        print(f"\n=== {name}")
-        for rank, i in enumerate(top(scores, args.k), 1):
-            show(table.slice(int(i), 1).to_pylist()[0], rank, scores[i])
+            self.table, self.embed = load_rows(), Embedder()
+            vectors = np.load(INDEX / "embeddings.npy", mmap_mode="r")
+            half = np.empty(vectors.shape, np.float16)  # half the memory, so macOS doesn't keep dropping it
+            for start in range(0, len(vectors), 50000):
+                half[start:start + 50000] = vectors[start:start + 50000]
+        self.resorter = resorter.result()
+        self.torch = self.resorter.torch
+        self.vectors = self.torch.from_numpy(half).to("mps")
+
+    def closest(self, thought, k=100):
+        query = self.torch.from_numpy(self.embed([thought])[0]).half().to("mps")
+        return (self.vectors @ query).float().topk(k).indices.cpu().numpy()
+
+    def search(self, thought, k):
+        rows = self.table.take(self.closest(thought)).to_pylist()
+        scores = self.resorter.scores(thought, [r["text"] for r in rows])
+        return [(rows[i], scores[i]) for i in top(scores, k)]
+
+
+class Plain:
+    """One method on its own, with no re-sorting."""
+
+    def __init__(self, name):
+        self.table, self.method = load_rows(), METHODS[name]()
+
+    def search(self, thought, k):
+        scores = self.method.scores(thought)
+        return [(self.table.slice(int(i), 1).to_pylist()[0], scores[i]) for i in top(scores, k)]
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("thought", nargs="?", help="leave out to keep typing thoughts")
+    parser.add_argument("--method", choices=METHODS, help="one plain search, without re-sorting")
+    parser.add_argument("-k", type=int, default=10)
+    args = parser.parse_args()
+    if not args.thought:
+        print("Loading, about 10 seconds...", flush=True)
+    engine = Plain(args.method) if args.method else Resorted()
+
+    def answer(thought):
+        for rank, (row, score) in enumerate(engine.search(thought, args.k), 1):
+            show(row, rank, score)
+
+    if args.thought:
+        return answer(args.thought)
+    while True:
+        try:
+            thought = input("\nYour thought (q to stop): ").strip()
+        except (EOFError, KeyboardInterrupt):
+            return print()
+        if thought.lower() == "q":
+            return
+        if thought:
+            answer(thought)
 
 
 if __name__ == "__main__":
