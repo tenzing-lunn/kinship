@@ -8,6 +8,8 @@ The thesis comes from James Baldwin: people read and find out that their sufferi
 
 **A Pinterest for your brain.** Bring a thought. Meet someone who shares it, someone who'd fight it, and someone who takes it somewhere new. Keep what changes you, and say why. (Tenzing's idea, 2026-12-24)
 
+**Write back.** Answer a quote with a line or a letter, signed or unsigned, and keep it private or send it out for others to read under that quote. Part of Kinship, not a separate product. (Tenzing's idea, 2026-12-25)
+
 A result has to do two things:
 1. **Resonate:** the quote says what you are thinking or feeling.
 2. **Help:** if you went on to read what it comes from, it would improve your outcome. That can be a book, article, newspaper piece, essay or anything else of literary substance and good quality.
@@ -71,6 +73,19 @@ A local app, asked for by Tenzing on 2026-12-24, ahead of the milestone 3 retest
 - **Pass (set 2026-12-24, before any use):** within 7 days of the first thought, Tenzing goes back to a board on a later day than they last added to it, without being reminded.
 - Not in it: art, music, accounts, sharing, or boards that change what the search finds.
 - Fixed on the way: the same quote could be both "with you" and "somewhere else".
+
+## Next: a version other people can use (proposed 2026-12-25, not started)
+Tenzing wants people to experiment with it, and it should improve from their choices. The details below are Claude's proposal. Nothing here goes online before the milestone 4 week ends (2027-01-01).
+
+1. **On this Mac first:** save every list Claude picks from, not only the winner; show one of the three spots as two unlabelled quotes and ask which one hits, or neither; rename "Keep" to "Save to board".
+2. **Letters, tested without code:** give about 10 people one quote and ask each to write back. If fewer than 5 write, or nobody wants to read the others, don't build it.
+3. **Online, by invite:** private accounts, separate consent for training, deletion, and letters if step 2 worked. Take BookSum out first and check the rights to the quotes.
+4. **Learning:** first a person's own taste, then a re-sorter trained on choices from people who agreed. A new model goes live only if it beats the old one on choices it has never seen.
+
+- **Pass:** at least 4 of 10 invited people come back in their second week without a reminder.
+- Letters start with one featured quote a week, so they aren't scattered over 610,000 quotes. Each is read before it goes public, and can be reported and taken down. No likes, comments or follower counts. Letters are not used for training unless the writer separately agrees.
+- "Unsigned" hides the name from readers, not from whoever runs the site. Say so.
+- Don't train on Claude's picks without written permission from Anthropic. Ask about human choices between quotes Claude helped select, too.
 
 ## Data
 Read-only from `../design-library/index/library.parquet` (columns are in that folder's README). Never copy it into git.
