@@ -10,6 +10,8 @@ The thesis comes from James Baldwin: people read and find out that their sufferi
 
 **Write back.** Answer a quote with a line or a letter, signed or unsigned, and keep it private or send it out for others to read under that quote. Part of Kinship, not a separate product. (Tenzing's idea, 2026-12-25)
 
+**Learn from it, not only the other way round.** "Pinterest is always learning from you but you never learn from Pinterest." Pinterest finds an audience for pins; Kinship does that for thoughts and knowledge. What it learns about you shows up as better recommendations, not as a report on your habits. Fit to the person beats popularity, specific beats broad, and people coming back to learn, read and write comes first. (Tenzing's idea, 2026-12-25)
+
 A result has to do two things:
 1. **Resonate:** the quote says what you are thinking or feeling.
 2. **Help:** if you went on to read what it comes from, it would improve your outcome. That can be a book, article, newspaper piece, essay or anything else of literary substance and good quality.
@@ -75,11 +77,26 @@ A local app, asked for by Tenzing on 2026-12-24, ahead of the milestone 3 retest
 - Not in it: art, music, accounts, sharing, or boards that change what the search finds.
 - Fixed on the way: the same quote could be both "with you" and "somewhere else".
 
+## Direction: feed, then letters, then kin (agreed 2026-12-25, nothing built)
+Tenzing chose the direction and wants a social network in it. The details are Claude's proposal. None of it starts before the milestone 4 week ends (2027-01-01).
+
+1. **Feed (next milestone):** Kinship opens with three quotes drawn from past thoughts and saves, before anything is typed: new company for an old thought, the best challenge to a belief you keep returning to, and a direction you haven't touched. It fills in what your pattern is missing, not only more of the same. It ends at three.
+   - **Pass (proposed):** in 7 days, Tenzing opens it on at least 4 without a reminder, and saves or writes something on at least 2.
+2. **Letters:** a line goes to the few people whose thoughts it fits or challenges, and they can write back. Test it without code first: step 2 of the next section.
+3. **Kin:** two people who keep meeting across different thoughts become kin. It is earned by matches and replies; nobody clicks "follow". Kin count a little more in the feed but never fill it. Build it only if people keep replying, and start with one dense group (about 30 people who write), not scattered strangers.
+
+How to rank, once there is something to rank:
+- Taste can choose which opponent you meet, never whether you meet one.
+- Being shown a lot is not a point in a quote's favor. After fit to the person, use saves divided by times shown, starting every quote at 1 save in 20 so one lucky save doesn't win.
+- Some quotes sit close to almost every thought ("hubness"). Subtracting a quote's average similarity to many thoughts should sink the generic ones. Untested; try it after the feed.
+
+Open question: wallpost is also a social app. Does this become part of it, replace it, or stay separate?
+
 ## Next: a version other people can use (proposed 2026-12-25, step 1 built)
 Tenzing wants people to experiment with it, and it should improve from their choices. The details below are Claude's proposal. Nothing here goes online before the milestone 4 week ends (2027-01-01).
 
 1. **On this Mac first (built 2026-12-25):** save every list Claude picks from, not only the winner; show one of the three spots as two unlabelled quotes and ask which one hits, or neither; rename "Keep" to "Save to board".
-2. **Letters, tested without code:** give about 10 people one quote and ask each to write back. If fewer than 5 write, or nobody wants to read the others, don't build it.
+2. **Letters, tested without code:** give about 10 people one quote and ask each to write back. If fewer than 5 write, or nobody wants to read the others, don't build it. Then test the matching: each person writes a thought and gets two unlabelled letters, one matched to it and one random, and says which they would answer. **Pass:** at least 8 of 10 choose the matched one (guessing does that about 5% of the time).
 3. **Online, by invite:** private accounts, separate consent for training, deletion, and letters if step 2 worked. Take BookSum out first and check the rights to the quotes.
 4. **Learning:** first a person's own taste, then a re-sorter trained on choices from people who agreed. A new model goes live only if it beats the old one on choices it has never seen.
 
@@ -87,6 +104,13 @@ Tenzing wants people to experiment with it, and it should improve from their cho
 - Letters start with one featured quote a week, so they aren't scattered over 610,000 quotes. Each is read before it goes public, and can be reported and taken down. No likes, comments or follower counts. Letters are not used for training unless the writer separately agrees.
 - "Unsigned" hides the name from readers, not from whoever runs the site. Say so.
 - Don't train on Claude's picks without written permission from Anthropic. Ask about human choices between quotes Claude helped select, too.
+
+## Experiment: can the re-sorter teach the fast model? (2026-12-25, not passed)
+`distill.py`: the re-sorter scored about 67,000 pairs built from 2,000 short library quotes, and MiniLM's thought side was trained to rank them the same way. No Claude picks and no real thoughts were used for training. The pass rule was set before any result and is in the file.
+
+- On the 50 real thoughts, its 100 closest held 44.0% of the re-sorter's 10 favourites, up from 39.6%. The gain of 4.4 points (95%: -0.2 to +9.2) misses the 5-point rule and could be luck. Better on 24 thoughts, worse on 12.
+- **The free alternative won:** no training, but re-sorting 300 quotes instead of 100, held 64.2% (+24.6 points), and was never worse. A longer list can only gain on this measure, so it shows the 100 cut-off loses quotes the re-sorter likes, not that people would prefer them. That needs a blind test.
+- Held-out loss was still falling after 6 rounds, so more practice pairs might help. The 50 thoughts have now been used for this once: tuning against them again would make them useless as a test.
 
 ## Data
 Read-only from `../design-library/index/library.parquet` (columns are in that folder's README). Never copy it into git.
