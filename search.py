@@ -9,6 +9,7 @@ Build the index first with index.py.
 import argparse
 import pathlib
 import re
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import onnxruntime
@@ -162,8 +163,10 @@ def main():
     args = parser.parse_args()
     table = load_rows()
     if args.resort:
-        rows = table.take(top(Embeddings().scores(args.thought), 100)).to_pylist()
-        scores = Resorter().scores(args.thought, [r["text"] for r in rows])
+        with ThreadPoolExecutor() as pool:  # loading the model and reading the index take seconds each, so overlap them
+            resorter = pool.submit(Resorter)
+            rows = table.take(top(Embeddings().scores(args.thought), 100)).to_pylist()
+        scores = resorter.result().scores(args.thought, [r["text"] for r in rows])
         for rank, i in enumerate(top(scores, args.k), 1):
             show(rows[i], rank, scores[i])
         return
