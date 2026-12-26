@@ -267,7 +267,9 @@ async function thoughtPage(id, mine) {
       page = el('article', {className: 'gloss'}, el('h1', {textContent: t.text}))
       slots = Object.fromEntries(Object.keys(LOOKING).map(job => [job, el('section', {className: `voice ${job} waiting`}, el('h2', {textContent: TITLE[job]}), el('p', {textContent: LOOKING[job]}))]))
       page.append(...Object.values(slots))
-      main.replaceChildren(page)
+      main.replaceChildren(/[?？]\s*$/.test(t.text) ? el('div', {className: 'note'},
+        el('p', {textContent: 'Kinship can’t answer a question, but it can find people who thought about the same thing.'}),
+        el('p', {}, 'What’s your own guess? ', el('a', {href: '#/', textContent: 'Say what you believe'}), ' and it can find who agrees and who’d argue.')) : '', page)
       window.scrollTo(0, 0)
     }
     for (const r of t.results) {
@@ -284,6 +286,8 @@ async function thoughtPage(id, mine) {
         el('p', {textContent: t.error ? 'Couldn’t reach Claude, which picks the quotes. Try again in a minute.' : 'This search was cut off before it finished.'}),
         t.error && me.owner && el('p', {className: 'quiet', textContent: t.error}),
         el('div', {className: 'acts'}, el('button', {className: 'solid', textContent: 'Try again', onclick: () => attempt(async () => { location.hash = '#/thought/' + (await api('ask', {thought: t.text})).id })}))))
+      else if (t.results.every(r => !r.text)) main.append(el('div', {className: 'note'},
+        el('p', {textContent: 'The library has nothing good enough for this one, so it’s showing you nothing. Try saying it another way, as a full sentence.'})))
       main.append(el('p', {className: 'again'}, el('a', {href: '#/', textContent: 'Another thought'})))
       return
     }
