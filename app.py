@@ -62,12 +62,16 @@ def now():
     return datetime.datetime.now().isoformat(timespec="seconds")
 
 
+def same(one, other):
+    """Is this the same quote again, perhaps worded a little differently on another page?"""
+    one, other = set(words(one)), set(words(other))
+    return len(one & other) >= 0.6 * min(len(one), len(other))
+
+
 def rival(rows, row):
     """The best match in the list that isn't Claude's pick, or the same quote again from another page."""
-    said = set(words(row["text"]))
     for i, r in enumerate(rows):
-        other = set(words(r["text"]))
-        if len(said & other) < 0.6 * min(len(said), len(other)):
+        if not same(row["text"], r["text"]):
             return i
 
 

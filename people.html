@@ -75,6 +75,13 @@ form.keep textarea, form.keep input { width: 100%; border: 1px solid #87939a; bo
 .note { max-width: 640px; margin: 40px auto 0; background: var(--sheet); border-radius: 4px; padding: 18px 20px; }
 .again { text-align: center; margin-top: 72px; }
 
+/* Today's three: side by side, and then it ends */
+.today { max-width: 1360px; margin: 72px auto 0; }
+.today > h2 { font-size: 16px; }
+.today > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px clamp(28px, 4vw, 64px); margin-top: 20px; }
+.today .voice { grid-area: auto; margin-top: 0; }
+.today .end { margin-top: 36px; }
+
 /* Boards */
 .boards { max-width: 1100px; margin: 24px auto 0; }
 .boards > a { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 8px 40px; align-items: baseline; padding: 24px 0; border-bottom: 1px solid var(--rule); text-decoration: none; }
@@ -116,7 +123,7 @@ form.keep legend { font-weight: 600; font-size: 14px; padding: 0 0 6px; }
 @media (max-width: 900px) {
   header { column-gap: 14px; font-size: 15px; }
   .gloss { display: block; } .gloss > * + * { margin-top: 44px !important; }
-  .boards > a { grid-template-columns: 1fr; }
+  .boards > a, .today > div { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
@@ -129,6 +136,7 @@ const main = document.getElementById('main'), toast = document.getElementById('t
 const TITLE = {with: 'With you', against: 'Against you', elsewhere: 'Somewhere else', closest: 'The closest quote'}
 const LOOKING = {with: 'Looking for someone who shares it', against: 'Looking for someone who’d fight it', elsewhere: 'Looking for somewhere you haven’t been'}
 const NONE = {with: 'Nobody in the library says quite this.', against: 'Nobody in the library argues with this.', elsewhere: 'Found nowhere worth sending you.'}
+const AGAIN = {with: 'New company', against: 'Against you', elsewhere: 'Somewhere you haven’t been'}  // the same three, in the feed
 const LOOSE = 'Loose ends'  // the board for things saved without naming one
 let visit = 0, lastBoard = '', me = {}
 
@@ -217,16 +225,47 @@ async function homePage() {
   }
   box.onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit() } }
   const past = el('section', {className: 'past'})
-  main.replaceChildren(form, past)
+  const feed = el('section', {className: 'today'})
+  main.replaceChildren(form, feed, past)
+  attempt(() => fillFeed(feed, visit))
   box.focus()
   const {thoughts} = await loadBoards()
   if (thoughts.length) past.append(el('h2', {textContent: 'Earlier thoughts'}), el('ol', {}, thoughts.map(t =>
     el('li', {}, el('a', {href: '#/thought/' + t.id}, el('span', {textContent: t.text}), el('time', {className: 'quiet', textContent: day(t.at)}))))))
 }
 
+// Three quotes for what you wrote before. It ends there: no scrolling for more.
+async function fillFeed(feed, mine) {
+  const slots = {}
+  for (let first = true; ; first = false) {
+    const f = await api('feed')
+    if (visit !== mine) return
+    if (!f.results) return feed.append(el('p', {className: 'quiet', style: 'text-align:center', textContent: 'From tomorrow, three quotes will be waiting here, picked from what you’ve written.'}))
+    if (first) {
+      for (const job in AGAIN) slots[job] = el('section', {className: `voice ${job} waiting`}, el('h2', {textContent: AGAIN[job]}), el('p', {textContent: LOOKING[job]}))
+      feed.replaceChildren(el('h2', {textContent: 'Today’s three'}), el('div', {}, Object.values(slots)))
+    }
+    for (const r of f.results) {
+      const slot = slots[r.job]
+      if (!slot.classList.contains('waiting')) continue
+      slot.classList.remove('waiting')
+      if (!first) slot.classList.add('arrive')
+      fillVoice(slot, {...r, feed: true}, f.kept.find(k => k.result === r.id))
+    }
+    if (!f.running) {
+      for (const slot of Object.values(slots)) if (slot.classList.contains('waiting')) slot.remove()
+      return feed.append(f.complete ? el('p', {className: 'quiet end', textContent: 'That’s all for today. Three more tomorrow.'})
+        : el('div', {className: 'acts'}, el('span', {textContent: 'Kinship couldn’t finish today’s three.'}), el('button', {className: 'link', textContent: 'Try again', onclick: () => attempt(async () => { await api('feed', {}); feed.replaceChildren(); await fillFeed(feed, mine) })})))
+    }
+    await new Promise(done => setTimeout(done, 1000))
+    if (visit !== mine) return
+  }
+}
+
 function fillVoice(slot, r, kept) {
   let again
-  slot.replaceChildren(el('h2', {textContent: TITLE[r.job]}))
+  slot.replaceChildren(el('h2', {textContent: (r.feed ? AGAIN : TITLE)[r.job]}))
+  if (r.feed) slot.append(r.about ? el('p', {className: 'claim'}, r.claim ? 'You wrote: ' : 'For your thought: ', el('a', {href: '#/thought/' + r.about.id, textContent: r.about.text})) : '')
   if (r.claim) slot.append(el('p', {className: 'claim', textContent: `If you believe: ${r.claim}`}))
   if (!r.text) return slot.append(el('p', {className: 'none', textContent: r.job === 'against' && !r.claim ? 'There’s no claim in this to argue with. Try saying what you believe.' : NONE[r.job]}))
   if (r.pair) {
@@ -315,7 +354,7 @@ async function boardPage(name, mine) {
       ...(k.letter ? [el('p', {className: 'body from', textContent: k.body}), el('p', {className: 'by', textContent: k.name || 'Unsigned'}),
         el('p', {className: 'quiet from'}, 'Writing back to ', el('a', {href: quoteLink(k.quote), textContent: k.who}))]
       : [el('div', {className: `voice ${k.job}`}, el('h2', {textContent: TITLE[k.job]}), ...quote(k)),
-        el('p', {className: 'quiet from'}, 'You were thinking: ', el('a', {href: '#/thought/' + k.thought, textContent: k.thought_text}))]),
+        k.thought_text && el('p', {className: 'quiet from'}, 'You were thinking: ', el('a', {href: '#/thought/' + k.thought, textContent: k.thought_text}))]),
       el('div', {className: 'acts'},
         el('button', {className: 'link', textContent: 'Edit', onclick: () => card.replaceChildren(keepForm(k, async values => { await api('keep', {id: k.id, ...values}); again() }, draw))}),
         el('button', {className: 'link', textContent: 'Take off board', onclick: () => attempt(async () => {
@@ -386,7 +425,7 @@ function aboutForm(button, done) {  // the training questions wait for the You p
 function joinPage() {
   main.replaceChildren(el('div', {className: 'letters'}, el('h1', {textContent: 'Bring a thought. Find out who’s been there.'}),
     el('p', {className: 'text', textContent: 'You get three quotes: one that agrees, one that argues and one that goes somewhere new.'}),
-    el('p', {className: 'text', textContent: 'Other people here don’t see your thoughts or boards. Whoever runs Kinship could, and each thought is sent to Claude, an AI made by Anthropic, to choose the quotes. You can delete everything at any time.'}),
+    el('p', {className: 'text', textContent: 'Other people here don’t see your thoughts or boards. Whoever runs Kinship could, and your thoughts are sent to Claude, an AI made by Anthropic, to choose quotes: when you write one, and again for the three quotes you get each day. You can delete everything at any time.'}),
     aboutForm('Start', () => { location.hash = '#/'; menu(); go() }), el('p', {className: 'quiet text', textContent: 'The link you opened is your key. Keep the message it came in, and don’t share it.'})))
 }
 

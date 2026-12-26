@@ -77,10 +77,10 @@ A local app, asked for by Tenzing on 2026-12-24, ahead of the milestone 3 retest
 - Not in it: art, music, accounts, sharing, or boards that change what the search finds.
 - Fixed on the way: the same quote could be both "with you" and "somewhere else".
 
-## Direction: feed, then letters, then kin (agreed 2026-12-25, nothing built)
-Tenzing chose the direction and wants a social network in it. The details are Claude's proposal. None of it starts before the milestone 4 week ends (2027-01-01).
+## Direction: feed, then letters, then kin (agreed 2026-12-25, feed built 2026-12-26)
+Tenzing chose the direction and wants a social network in it. The details are Claude's proposal. It was meant to wait for the milestone 4 week to end (2027-01-01); Tenzing asked for the feed on 2026-12-26.
 
-1. **Feed (next milestone):** Kinship opens with three quotes drawn from past thoughts and saves, before anything is typed: new company for an old thought, the best challenge to a belief you keep returning to, and a direction you haven't touched. It fills in what your pattern is missing, not only more of the same. It ends at three.
+1. **Feed (built in the several-people version):** Kinship opens with three quotes drawn from past thoughts and saves, before anything is typed: new company for an old thought, the best challenge to a belief you keep returning to, and a direction you haven't touched. It fills in what your pattern is missing, not only more of the same. It ends at three.
    - **Pass (proposed):** in 7 days, Tenzing opens it on at least 4 without a reminder, and saves or writes something on at least 2.
 2. **Letters:** a line goes to the few people whose thoughts it fits or challenges, and they can write back. Test it without code first: step 2 of the next section.
 3. **Kin:** two people who keep meeting across different thoughts become kin. It is earned by matches and replies; nobody clicks "follow". Kin count a little more in the feed but never fill it. Build it only if people keep replying, and start with one dense group (about 30 people who write), not scattered strangers.
@@ -109,10 +109,17 @@ Tenzing wants people to experiment with it, and it should improve from their cho
 `people.py` and `people.html`, on port 4320 with their own `people.db`. The milestone 4 app and its `notebook.db` are untouched.
 
 - Everyone gets a private link that works as their key. Whoever has the link is that person, so it must not be shared.
+- **Today's three** (the feed, on the first page): one a day, from the person's own past thoughts only. Nobody's writing appears in anyone else's.
+  - *New company:* a thought they saved something for, else their oldest, searched again without anything they have been shown.
+  - *Against you:* the belief closest in meaning to their other beliefs (its embedding against each of theirs), so the one they keep coming back to.
+  - *Somewhere you haven't been:* Claude reads their last 20 thoughts and names 4 directions none of them touch; the search looks there.
+  - Every thought gets a turn before any gets a second. If nothing new fits one, it tries up to two more. A thought counts once it is 6 hours old.
+  - Made in the morning (from 4 in New York) if they saw the last one, so someone who stops coming costs nothing more. Roughly 2 to 4 cents each (estimated).
+  - First try, on 5 made-up thoughts over 2 days: 4 of the 6 quotes were good, in Claude’s judgment. The weak spot is New company, because the best match was usually shown the first time.
 - **What the library couldn't answer** (under You, owner only): thoughts where a search found nothing or the quote was marked "Not for me". Other people's thoughts can be read there only if they said Kinship may learn from them, and never with a name. The rest are only counted. It is the shopping list for new sources.
 - A letter answers one quote, signed or unsigned, private or sent. Nothing is public until the owner approves it. A report hides a letter until the owner looks.
 - The owner's review page doesn't say who wrote a letter unless asked, for when someone may be in danger. The letter form and the joining page say the owner can look things up.
-- **Not yet as the direction above says:** published letters go to everyone on the Letters page. Sending a line to the few people whose thoughts it fits is not built, and neither are the feed or kin.
+- **Not yet as the direction above says:** published letters go to everyone on the Letters page. Sending a line to the few people whose thoughts it fits is not built, and neither is kin.
 - Two separate yes/no answers for training: thoughts and choices, and letters. Both start as no, and are asked on the You page, not when joining. Nothing trains on either yet.
 - Leaving deletes everything a person wrote, public letters too.
 - Made simpler on 2026-12-25: each quote has Save, Write back and Not for me. "Did its job? Yes / No" is gone here, so a yes is now a save, a letter or a pick between two. Something saved without naming a board goes to "Loose ends".

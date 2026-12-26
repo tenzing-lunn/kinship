@@ -8,6 +8,8 @@ import time
 
 from urllib.parse import quote
 
+import numpy as np
+
 import app
 import people
 
@@ -18,11 +20,39 @@ people.webbrowser.open = lambda url: None
 
 class Search:
     def search(self, thought, k):
-        return [(row(i), 1.0) for i in range(3)]
+        return [(row(i), 1.0) for i in range(9)]
+
+    def against(self, claim, k):
+        return [row(i) for i in range(9)]
+
+    def elsewhere(self, directions):
+        assert directions == ["somewhere"]
+        return [row(i) for i in range(9)]
+
+    def embed(self, texts):  # the first two beliefs are close, the third is far from both
+        return np.array([[1, 0], [.9, .44], [0, 1]], np.float32)[:len(texts)]
+
+
+class Judge:
+    broken = False
+
+    def ally(self, thought, rows):
+        return rows[0]
+
+    def opponent(self, claim, rows):
+        if self.broken:
+            raise OSError("org 123 has no credit")
+        return rows[0]
+
+    def untouched(self, thoughts):
+        return ["somewhere"]
+
+    def opening(self, thoughts, rows):
+        return rows[0]
 
 
 def row(i):
-    return {"id": f"q/{i}", "kind": "quote", "title": f"Person {i}", "source_line": "", "text": f"{'abc'[i]}{i} words{i} here{i}", "url": f"https://example.org/{i}"}
+    return {"id": f"q/{i}", "kind": "quote", "title": f"Person {i}", "source_line": "", "text": f"{'abcdefghi'[i]}{i} words{i} here{i}", "url": f"https://example.org/{i}"}
 
 
 def three(engine, judge, pool, thought, close, shown=None):
@@ -30,7 +60,7 @@ def three(engine, judge, pool, thought, close, shown=None):
         yield job, close[i], None, close, None
 
 
-app.three, app.Judge = three, lambda: None
+app.three, app.Judge = three, Judge
 threading.Thread(target=people.main, args=(Search, "https://kinship.example"), daemon=True).start()
 time.sleep(1)
 
@@ -147,6 +177,67 @@ def test_gaps():
     assert ok(boss, "gaps") == {"thoughts": [], "hidden": 0}
 
 
+def feed(key):
+    while (f := ok(key, "feed")).get("running"):
+        time.sleep(0.05)
+    return f
+
+
+def test_the_days_three():
+    assert ok(ann, "feed") == {} and ok("made-up", "me") == {}  # her thought is only seconds old
+    no("made-up", "feed")
+    app.sql("update thoughts set at = '2020-01-01T00:00:00'")
+    app.sql("update results set claim = 'a belief' where thought = ? and job = 'against'", secret["id"])
+    Judge.broken = True
+    half = feed(ann)
+    assert half["error"] == "error" and not half["complete"] and [r["job"] for r in half["results"]] == ["with"]
+    saved = ok(ann, "keep", {"result": half["results"][0]["id"], "line": "again", "board": "feed"})["id"]
+    Judge.broken = False
+    ok(ann, "feed", {})
+    whole = feed(ann)
+    assert whole["complete"] and not whole["error"] and whole["results"][0]["id"] == half["results"][0]["id"]
+    assert [k["id"] for k in whole["kept"]] == [saved]  # trying again keeps what was already there
+    assert [r["about"] and r["about"]["text"] for r in whole["results"]] == ["ann's secret thought"] * 2 + [None]
+    old = {q["text"] for r in secret["results"] for q in (r["pair"]["quotes"] if r["pair"] else [r])}
+    new = [r["text"] for r in whole["results"]]
+    assert len(set(new)) == 3 and not old & set(new), (old, new)  # never a quote she has already been shown
+    assert ok(ann, "board/feed")[0]["thought"] == secret["id"] and ok(ann, "board/feed")[0]["thought_text"] == secret["text"]
+    assert [t["id"] for t in ok(ann, "home")["thoughts"]] == [secret["id"]]  # the feed is not a thought she typed
+    ok(ann, "feed", {})
+    assert feed(ann)["results"] == whole["results"]  # one a day, however often it is asked for
+    for key in (bob, boss):
+        no(key, f"thought/{whole['id']}")
+        no(key, "keep", {"result": whole["results"][0]["id"], "line": "a", "board": "b"})
+        no(key, "feed", {})  # nothing of their own to try again
+    ok(ann, "verdict", {"result": whole["results"][0]["id"], "verdict": "no"})
+    assert ok(boss, "gaps") == {"thoughts": [], "hidden": 0}
+
+
+def test_the_plan_takes_turns():
+    who = app.sql("insert into people (key, note) values ('p', 'p')")
+    thoughts = [{"id": 1, "text": "", "claim": "x", "saved": 0}, {"id": 2, "text": "", "claim": "y", "saved": 1}, {"id": 3, "text": "", "claim": "z", "saved": 0}]
+    turns = []
+    for day in range(3):
+        turns.append({job: tried[:1] for job, tried in people.plan(who, thoughts, Search()).items()})  # the first try worked
+        app.sql("insert into feeds (thought, person, day, about) values (?, ?, ?, ?)", -day - 1, who, str(day), json.dumps(turns[-1]))
+    assert turns[0]["against"] == [2]  # the belief nearest the others
+    assert {*sum((t["against"] for t in turns), [])} == {*sum((t["with"] for t in turns), [])} == {1, 2, 3}, turns
+    app.sql("delete from feeds where person = ?", who)
+    app.sql("delete from people where id = ?", who)
+
+
+def test_nothing_new_moves_on_to_another_thought():
+    who = ok(boss, "invite", {"note": "cat"})["key"]
+    ok(who, "join", JOIN)
+    ids = [ask(who, words)["id"] for words in ("no company", "plenty of company")]
+    app.sql("update thoughts set at = '2020-01-01T00:00:00'")
+    app.sql("delete from lists where thought in (?, ?)", *ids)  # or she has seen everything the stand-in has
+    Judge.ally = lambda self, thought, rows: None if thought == "no company" else rows[0]
+    first = next(r for r in feed(who)["results"] if r["job"] == "with")
+    assert first["text"] and first["about"]["text"] == "plenty of company"
+    ok(who, "leave", {})
+
+
 def test_limits():
     no(ann, "letter", {"result": plain["id"], "body": "x" * 10001, "name": "", "send": True})
     no(ann, "ask", {"thought": "  "})
@@ -182,6 +273,7 @@ def test_leaving_deletes_everything():
     assert ok(ann, "me") == {}
     assert app.sql("select count(*) n from letters")[0]["n"] == bobs and ok(bob, "board/letters") == []
     data = app.DB.read_bytes()
+    assert app.sql("select 1 from feeds") == [] and not app.sql("select 1 from thoughts where text = ''")
     for words in (b"ann's secret thought", b"private words", b"ann's board"):
         assert words not in data, words
     assert ok(bob, "mine")[0]["body"] == "bob answers"

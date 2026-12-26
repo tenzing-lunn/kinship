@@ -313,6 +313,23 @@ Which quote below would make them say "I never thought of it that way"? They sho
 without having it explained, and end up somewhere new. Not one that says their thought back to them, gives the \
 obvious advice, or merely disagrees. If none does, answer 0: showing nothing is better than a random quote.""", rows)
 
+    def untouched(self, thoughts):
+        return self.ask(f"""Someone typed these thoughts into a quote search, over time: <thoughts>{thoughts}</thoughts>
+
+Name 4 directions that none of these thoughts touch and that would still matter to this person. Look at what they keep \
+circling, then at what is missing from it. Do not reword a thought, give the obvious advice, or simply take the \
+opposite side. Make the 4 very different from each other. Write each as one short, literal sentence that states the \
+idea in everyday words. No images, metaphors or examples: the sentence is used to search a library of quotes, and \
+the search would match the image ("hammer", "river") instead of the idea.""",
+                        "directions", {"type": "array", "items": {"type": "string"}})
+
+    def opening(self, thoughts, rows):
+        return self.pick(f"""Someone typed these thoughts into a quote search, over time: <thoughts>{thoughts}</thoughts>
+
+Which quote below would open something new for this person? It has to be about something none of the thoughts are \
+about, and still give this person something to think about. Not one that says a thought back to them, gives the obvious \
+advice, or merely disagrees. If none does, answer 0: showing nothing is better than a random quote.""", rows)
+
 
 def three(engine, judge, pool, thought, close, claim=None, shown=None):
     """The three quotes, each as soon as it is found: (job, row or None, the claim it argues with, the rows Claude
