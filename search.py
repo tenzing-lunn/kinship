@@ -106,6 +106,12 @@ class Embeddings:
         return self.vectors @ self.embed([query])[0]
 
 
+def device(torch):
+    """Where the big models run, and how precisely: a Mac's graphics chip, or else the processor, as on a rented server.
+    Half-size numbers save memory, but a processor without circuits for them is about 16 times slower with them."""
+    return ("mps", torch.float16) if torch.backends.mps.is_available() else ("cpu", torch.float32)
+
+
 class PairReader:
     """A model that reads two texts together and scores the pair (a "cross-encoder").
 
@@ -119,9 +125,10 @@ class PairReader:
         logging.disable_progress_bar()
         folder = next(model.glob("*"))
         self.torch = torch
+        self.device, dtype = device(torch)
         self.tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)
-        self.model = AutoModelForSequenceClassification.from_pretrained(folder, local_files_only=True, dtype=torch.float16)
-        self.model = self.model.to("mps").eval()
+        self.model = AutoModelForSequenceClassification.from_pretrained(folder, local_files_only=True, dtype=dtype)
+        self.model = self.model.to(self.device).eval()
 
     def read(self, firsts, seconds, cut, batch=25):
         """One row of raw scores per pair. cut: which side to shorten when a pair is too long."""
@@ -130,7 +137,7 @@ class PairReader:
         for start in range(0, len(order), batch):
             rows = order[start:start + batch]
             pairs = self.tokenizer([firsts[i] for i in rows], [seconds[i] for i in rows], padding=True,
-                                   truncation=cut, max_length=320, return_tensors="pt").to("mps")
+                                   truncation=cut, max_length=320, return_tensors="pt").to(self.device)
             with self.torch.inference_mode():
                 for i, scores in zip(rows, self.model(**pairs).logits.float().cpu().numpy()):
                     out[i] = scores
@@ -197,10 +204,10 @@ class Resorted:
                 half[start:start + 50000] = vectors[start:start + 50000]
         self.resorter, self.checker = models.result()
         self.torch = self.resorter.torch
-        self.vectors = self.torch.from_numpy(half).to("mps")
+        self.vectors = self.torch.from_numpy(half).to(self.resorter.device)
 
     def closest(self, thought, k=100):
-        query = self.torch.from_numpy(self.embed([thought])[0]).half().to("mps")
+        query = self.torch.from_numpy(self.embed([thought])[0]).half().to(self.resorter.device)
         return (self.vectors @ query).float().topk(k).indices.cpu().numpy()
 
     def search(self, thought, k):
