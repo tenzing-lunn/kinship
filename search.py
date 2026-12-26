@@ -112,6 +112,13 @@ def device(torch):
     return ("mps", torch.float16) if torch.backends.mps.is_available() else ("cpu", torch.float32)
 
 
+def has_amx():
+    """Does this processor have circuits for multiplying half-size numbers? Newer Intel servers do. The models stay full
+    size and only the big multiplications are rounded: 2.5 times faster, and the same quotes in every list tested."""
+    info = pathlib.Path("/proc/cpuinfo")
+    return info.exists() and "amx_bf16" in info.read_text()
+
+
 class PairReader:
     """A model that reads two texts together and scores the pair (a "cross-encoder").
 
@@ -126,6 +133,7 @@ class PairReader:
         folder = next(model.glob("*"))
         self.torch = torch
         self.device, dtype = device(torch)
+        self.fast = has_amx()
         self.tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)
         self.model = AutoModelForSequenceClassification.from_pretrained(folder, local_files_only=True, dtype=dtype)
         self.model = self.model.to(self.device).eval()
@@ -138,7 +146,7 @@ class PairReader:
             rows = order[start:start + batch]
             pairs = self.tokenizer([firsts[i] for i in rows], [seconds[i] for i in rows], padding=True,
                                    truncation=cut, max_length=320, return_tensors="pt").to(self.device)
-            with self.torch.inference_mode():
+            with self.torch.inference_mode(), self.torch.autocast("cpu", self.torch.bfloat16, enabled=self.fast):
                 for i, scores in zip(rows, self.model(**pairs).logits.float().cpu().numpy()):
                     out[i] = scores
         return np.array(out)

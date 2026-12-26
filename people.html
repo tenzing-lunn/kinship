@@ -390,7 +390,7 @@ async function youPage(mine) {
   if (visit !== mine) return
   const again = () => { visit === mine && youPage(mine) }
   const erase = el('button', {className: 'link', textContent: 'Delete everything I’ve written', onclick: () => {
-    erase.replaceWith(el('div', {className: 'acts'}, el('span', {textContent: 'This deletes your thoughts, boards and letters, including public ones. It can’t be undone.'}),
+    erase.replaceWith(el('div', {className: 'acts'}, el('span', {textContent: 'This deletes your thoughts, boards and letters, including public ones. It can’t be undone. Backups are gone within 8 days.'}),
       el('button', {className: 'solid', textContent: 'Delete it all', onclick: () => attempt(async () => { await api('leave', {}); me = {}; menu(); go() })}), el('button', {textContent: 'Cancel', onclick: again})))
   }})
   main.replaceChildren(el('div', {className: 'letters'}, el('h1', {textContent: me.name}),

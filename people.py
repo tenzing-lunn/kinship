@@ -3,10 +3,11 @@
 Everyone gets a private link, which is also their key: no passwords. They have their own thoughts and boards, and can
 write back to any quote. A letter is public only after the owner (whoever runs this) approves it.
 It answers only this machine, unless it is told its web address: python people.py https://kinship.example
-Something in front of it (Tailscale, Caddy) has to receive the https traffic and pass it on.
+Something in front of it has to receive the https traffic and pass it on: see server/.
 Everything is in people.db, apart from the notebook.db that app.py uses. The search itself is app.py's.
 """
 import json
+import os
 import pathlib
 import secrets
 import sqlite3
@@ -273,11 +274,11 @@ def main(engine=app.Resorted, web=None):
     if web:
         address = web.rstrip("/")
         app.hosts.add(address.removeprefix("https://"))
-    server = ThreadingHTTPServer(("127.0.0.1", app.PORT), Handler)
+    server = ThreadingHTTPServer((os.environ.get("KINSHIP_LISTEN", "127.0.0.1"), app.PORT), Handler)
     for statement in (SCHEMA + app.SCHEMA).split(";\n"):
         sql(statement)
     if not sql("select 1 from people where owner"):
-        sql("insert into people (key, note, owner) values (?, 'owner', 1)", secrets.token_urlsafe(24))
+        sql("insert into people (key, note, owner) values (?, 'owner', 1)", os.environ.get("KINSHIP_OWNER_KEY") or secrets.token_urlsafe(24))
     app.engine = app.pool.submit(engine)
     here = f"http://localhost:{app.PORT}"
     print(f"Kinship for several people is open at {address or here}\nClose this window to quit.")

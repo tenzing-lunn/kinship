@@ -117,10 +117,12 @@ Tenzing wants people to experiment with it, and it should improve from their cho
 - Made simpler on 2026-12-25: each quote has Save, Write back and Not for me. "Did its job? Yes / No" is gone here, so a yes is now a save, a letter or a pick between two. Something saved without naming a board goes to "Loose ends".
 - Boards hold quotes and letters. Pictures are next to test: do descriptions of a picture's mood match thoughts better than what is in it? Start with the 236 CC0 images in `../design-library`.
 - **Getting it to people (Tenzing asked for this on 2026-12-25):**
-  1. *A few friends, from this Mac.* Tailscale Funnel gives the Mac a public https address for free. It works only while the Mac is awake and Kinship is open. Give the program that address: `people.py https://the-address`. It then answers there too and sends the key only over https.
-  2. *About 10 people, on a rented server.* About 4 GB of memory, 2.5 GB of disk and an API key of its own. `search.py` has to learn to run without a Mac's graphics chip, where "against you" takes about 8 seconds (estimated), so speed that up first. Needs backups that honour deletion.
+  - *Online since 2026-12-25, on AWS (Oregon):* one `m7i-flex.large` server (2 processors, 8 GB), reached only through a CloudFront https link. No login port is open; commands go through AWS Systems Manager. The owner's key, the Claude key and the address are in Parameter Store under `/kinship/`. `server/setup.sh` installs everything on a new server.
+  - The models run at full size, on purpose: Tenzing doesn't want to trade quality for cost. The server's processor rounds inside the big multiplications (`has_amx` in `search.py`). On 14 made-up thoughts every list held the same quotes as on the Mac. The search takes 25 to 30 seconds a thought, plus Claude, one thought at a time (63 to 83 without that).
+  - About $75 a month from $100 of AWS credits, so about 6 weeks.
+  - Backed up every day, kept 7 days, so deleted writing is gone from backups within 8 days. The page says so.
   - Limits: 30 thoughts a day each and 100 for everyone together, about $2 a day.
-  - Quotes link to their Wikiquote page and the You page names the licence (CC BY-SA 4.0). That covers Wikiquote's work, not every quote: recent authors may still hold rights. BookSum text is never shown, but leave it out of a server's copy.
+  - Quotes link to their Wikiquote page and the You page names the licence (CC BY-SA 4.0). That covers Wikiquote's work, not every quote: recent authors may still hold rights. BookSum text is not in the server's copy.
 
 ## Experiment: can the re-sorter teach the fast model? (2026-12-25, not passed)
 `distill.py`: the re-sorter scored about 67,000 pairs built from 2,000 short library quotes, and MiniLM's thought side was trained to rank them the same way. No Claude picks and no real thoughts were used for training. The pass rule was set before any result and is in the file.
