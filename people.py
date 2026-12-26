@@ -48,6 +48,13 @@ KEPT = """select k.id, k.at, k.line, k.board, k.result, k.letter, r.job, t.id th
           left join json_each(lists.quotes) o on o.key = lists.other
           left join letters l on l.id = k.letter left join quotes q on q.id = l.quote
           where not k.removed and k.person = ? and (k.letter is null or l.state = 'public' or l.person = k.person)"""
+# What the library couldn't answer: nothing was found, or the person said the quote missed. A thought with no claim in it
+# has nothing to argue with, so an empty "against" is not the library's fault then.
+GAPS = """select t.id, t.at, t.text, r.job, r.text is null empty, p.owner or p.choices readable
+          from results r join thoughts t on t.id = r.thought join people p on p.id = t.person
+          left join lists l on l.thought = r.thought and l.job = r.job
+          where t.error is null and r.job != 'closest' and (r.verdict = 'no' or l.choice = 'neither'
+                or (r.text is null and (r.job != 'against' or r.claim is not null))) order by t.id desc, r.id"""
 
 
 def one(query, *values):
@@ -118,6 +125,12 @@ def read(me, path):
         return {"letters": sql(LETTER + "l.state in ('waiting', 'reported') order by l.id", who),
                 "people": sql("select id, note, name, joined, key from people where not owner order by id"),
                 "wrote": sql("select count(distinct person) n from letters where person not in (select id from people where owner)")[0]["n"]}
+    if kind == "gaps" and me["owner"]:  # only thoughts Kinship may learn from can be read; the rest are only counted
+        rows, thoughts = sql(GAPS), {}
+        for r in rows:
+            if r["readable"]:
+                thoughts.setdefault(r["id"], {"at": r["at"], "text": r["text"], "missed": []})["missed"].append({"job": r["job"], "empty": r["empty"]})
+        return {"thoughts": list(thoughts.values()), "hidden": len({r["id"] for r in rows if not r["readable"]})}
     raise LookupError(path)
 
 

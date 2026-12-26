@@ -90,7 +90,7 @@ def test_private_things_stay_private():
         no(key, "keep", {"id": kept, "line": "a", "board": "b"})
         no(key, "remove", {"id": kept, "removed": True})
         no(key, "letter", {"result": plain["id"], "body": "a", "name": "", "send": True})
-    for path, body in [("review", None), ("invite", {"note": "x"}), ("feature", {"quote": "q/0"}), ("decide", {"id": 1, "yes": True}), ("author", {"id": 1})]:
+    for path, body in [("review", None), ("gaps", None), ("invite", {"note": "x"}), ("feature", {"quote": "q/0"}), ("decide", {"id": 1, "yes": True}), ("author", {"id": 1})]:
         no(ann, path, body)
     no(ann, "me", host="evil.example")
     no(ann, "settings", JOIN, kind="text/plain")
@@ -131,6 +131,20 @@ def test_writing_back_answers_the_quote_that_was_chosen():
     assert ok(ann, "letter", {"result": both["id"], "body": "b", "name": "", "send": False})["quote"] == other["id"]
     ok(ann, "keep", {"result": both["id"], "line": "l", "board": "two"})
     assert ok(ann, "board/two")[0]["text"] == other["text"]
+
+
+def test_gaps():
+    ok(ann, "verdict", {"result": plain["id"], "verdict": "no"})
+    no(ann, "gaps")
+    assert ok(boss, "gaps") == {"thoughts": [], "hidden": 1}  # ann never said her thoughts may be read
+    ok(ann, "settings", JOIN | {"choices": True})
+    seen = ok(boss, "gaps")
+    assert seen["hidden"] == 0 and seen["thoughts"][0]["missed"] == [{"job": plain["job"], "empty": 0}] and "ann" not in seen["thoughts"][0]
+    app.sql("update results set text = null, verdict = null where id = ?", plain["id"])
+    assert len(ok(boss, "gaps")["thoughts"]) == (plain["job"] != "against")  # no claim, so nothing to argue with
+    app.sql("update results set text = ? where id = ?", plain["text"], plain["id"])
+    ok(ann, "settings", JOIN)
+    assert ok(boss, "gaps") == {"thoughts": [], "hidden": 0}
 
 
 def test_limits():

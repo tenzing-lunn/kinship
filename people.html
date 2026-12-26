@@ -377,7 +377,8 @@ function aboutForm(button, done) {  // the training questions wait for the You p
   const name = el('input', {required: true, maxLength: 60, value: me.name || '', autocomplete: 'nickname'})
   const [choices, choicesRow] = check('My thoughts, the quotes I pick and what I save', me.choices), [letters, lettersRow] = check('My letters', me.letters)
   const form = el('form', {className: 'keep'}, el('label', {}, 'What should Kinship call you?', name),
-    me.joined && el('fieldset', {}, el('legend', {textContent: 'May Kinship learn from these? You can say no to both.'}), choicesRow, lettersRow),
+    me.joined && el('fieldset', {}, el('legend', {textContent: 'May Kinship learn from these? You can say no to both.'}), choicesRow, lettersRow,
+      el('p', {className: 'quiet', textContent: 'If you say yes to the first, whoever runs Kinship can read the thoughts it had no good quote for, without your name, to find what the library is missing.'})),
     el('div', {className: 'acts'}, el('button', {className: 'solid', textContent: button})))
   form.onsubmit = event => { event.preventDefault(); attempt(async () => { await api('settings', {name: name.value, choices: choices.checked, letters: letters.checked}); me = await api('me'); done() }) }
   return form
@@ -398,7 +399,7 @@ async function youPage(mine) {
       el('button', {className: 'solid', textContent: 'Delete it all', onclick: () => attempt(async () => { await api('leave', {}); me = {}; menu(); go() })}), el('button', {textContent: 'Cancel', onclick: again})))
   }})
   main.replaceChildren(el('div', {className: 'letters'}, el('h1', {textContent: me.name}),
-    me.owner && el('p', {className: 'text'}, el('a', {href: '#/review', textContent: 'Review letters and invite people'})),
+    me.owner && el('p', {className: 'text'}, el('a', {href: '#/review', textContent: 'Review letters and invite people'}), el('br'), el('a', {href: '#/gaps', textContent: 'What the library couldn’t answer'})),
     el('h2', {textContent: 'Your letters'}), letters.length ? letters.map(l => letterCard(l, true, again, true)) : el('p', {className: 'text', textContent: 'You haven’t written back to anything yet.'}),
     el('h2', {textContent: 'Settings'}), aboutForm('Save', () => say('Saved.')),
     me.owner ? '' : [el('h2', {textContent: 'Leave'}), el('p', {className: 'text'}, erase)],
@@ -425,6 +426,17 @@ async function reviewPage(mine) {
       el('button', {className: 'link', textContent: 'Copy link', onclick: () => attempt(async () => { await navigator.clipboard.writeText(`${me.address || location.origin}/i/${p.key}`); say('Copied. Anyone with this link gets in as them.') })})))), invite))
 }
 
+async function gapsPage(mine) {
+  const {thoughts, hidden} = await api('gaps')
+  if (visit !== mine) return
+  main.replaceChildren(el('div', {className: 'letters'}, el('h1', {textContent: 'What the library couldn’t answer'}),
+    el('p', {className: 'text', textContent: 'Thoughts where a search found nothing, or the quote was marked “Not for me”. These show what to add to the library.'}),
+    thoughts.length ? el('ul', {className: 'rows'}, thoughts.map(t => el('li', {}, el('div', {}, el('p', {textContent: t.text}),
+      el('p', {className: 'quiet', textContent: t.missed.map(m => `${TITLE[m.job]}: ${m.empty ? 'nothing found' : 'not for them'}`).join('. ')})), el('time', {className: 'quiet', style: 'white-space:nowrap', textContent: day(t.at)}))))
+      : el('p', {className: 'text', textContent: 'Nothing yet.'}),
+    hidden ? el('p', {className: 'quiet text', textContent: `And ${hidden} more from people who keep their thoughts private.`}) : ''))
+}
+
 function menu() {
   const header = document.querySelector('header')
   header.querySelectorAll('a:not(.name)').forEach(a => a.hidden = !me.joined)
@@ -437,7 +449,7 @@ function go() {
   for (const a of document.querySelectorAll('header a:not(.name)')) a.toggleAttribute('aria-current', a.getAttribute('href') === (page?.startsWith('board') ? '#/boards' : page === 'quote' ? '#/letters' : page === 'thought' ? '#/' : '#/' + (page || '')))
   if (!me.joined) return me.name === undefined ? main.replaceChildren(el('p', {className: 'empty', textContent: 'Kinship is by invitation for now. Open the private link you were sent.'})) : joinPage()
   attempt(() => page === 'thought' ? thoughtPage(rest, mine) : page === 'boards' ? boardsPage(mine) : page === 'board' ? boardPage(decodeURIComponent(rest), mine)
-    : page === 'letters' ? lettersPage(mine) : page === 'quote' ? quotePage(decodeURIComponent(rest), mine) : page === 'you' ? youPage(mine) : page === 'review' && me.owner ? reviewPage(mine) : homePage())
+    : page === 'letters' ? lettersPage(mine) : page === 'quote' ? quotePage(decodeURIComponent(rest), mine) : page === 'you' ? youPage(mine) : page === 'review' && me.owner ? reviewPage(mine) : page === 'gaps' && me.owner ? gapsPage(mine) : homePage())
 }
 addEventListener('hashchange', go)
 attempt(async () => { me = await api('me'); menu(); go(); if (me.joined) loadBoards().catch(() => {}) })

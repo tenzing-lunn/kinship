@@ -109,6 +109,7 @@ Tenzing wants people to experiment with it, and it should improve from their cho
 `people.py` and `people.html`, on port 4320 with their own `people.db`. The milestone 4 app and its `notebook.db` are untouched.
 
 - Everyone gets a private link that works as their key. Whoever has the link is that person, so it must not be shared.
+- **What the library couldn't answer** (under You, owner only): thoughts where a search found nothing or the quote was marked "Not for me". Other people's thoughts can be read there only if they said Kinship may learn from them, and never with a name. The rest are only counted. It is the shopping list for new sources.
 - A letter answers one quote, signed or unsigned, private or sent. Nothing is public until the owner approves it. A report hides a letter until the owner looks.
 - The owner's review page doesn't say who wrote a letter unless asked, for when someone may be in danger. The letter form and the joining page say the owner can look things up.
 - **Not yet as the direction above says:** published letters go to everyone on the Letters page. Sending a line to the few people whose thoughts it fits is not built, and neither are the feed or kin.
